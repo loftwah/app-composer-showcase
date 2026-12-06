@@ -105,6 +105,7 @@ if (cards) {
                 status: response.status,
                 outcome: value.outcome,
                 source: value.source,
+                currentOrder: value.currentOrder,
             });
         return value;
     }
@@ -471,9 +472,11 @@ if (cards) {
                 if (!other)
                     return;
                 const order = [...cards.children], index = order.indexOf(row), next = order.indexOf(other);
+                const expectedOrder = order.map((card) => card.dataset.card);
                 [order[index], order[next]] = [order[next], order[index]];
                 await request("/api/reorder", {
                     ids: order.map((card) => card.dataset.card),
+                    expectedOrder,
                 });
                 const moving = button.dataset.move === "up" ? row : other;
                 const target = moving === row ? other : row;
@@ -508,7 +511,28 @@ if (cards) {
         }
         catch (cause) {
             const error = failure(cause);
-            message(error);
+            if (button.dataset.move && error.status === 409) {
+                const currentOrder = record(cause).currentOrder;
+                const rows = new Map([...cards.querySelectorAll("[data-card]")].map((element) => [element.dataset.card, element]));
+                const currentRows = Array.isArray(currentOrder)
+                    ? currentOrder.map((id) => rows.get(id))
+                    : [];
+                if (currentRows.length === rows.size &&
+                    new Set(currentRows).size === rows.size &&
+                    currentRows.every((element) => element !== undefined)) {
+                    cards.append(...currentRows);
+                    updateOrderControls();
+                    output.textContent =
+                        "Another editor changed the order. The saved order is shown. Try your move again.";
+                }
+                else {
+                    output.textContent =
+                        "The card list changed. Save any other edits, then reload to move cards.";
+                }
+            }
+            else {
+                message(error);
+            }
         }
         finally {
             unlock();

@@ -50,6 +50,25 @@ interface Env extends BaseEnv, PublisherEnv, ProviderEnvironment {
   COMPOSER_ISSUER?:string;
   COMPOSER_PROFILE_BRIDGE_TOKEN?:string;
 }
+function isCardOrder(value: unknown): value is string[] {
+  return Array.isArray(value)
+    && value.length <= cardLimit
+    && value.every((id) => typeof id === "string")
+    && new Set(value).size === value.length;
+}
+
+async function currentCardOrder(env: Env): Promise<string[]> {
+  const { results } = await env.DB.prepare("SELECT id FROM cards ORDER BY position,id").all<{ id: string }>();
+  return results.map(({ id }) => id);
+}
+
+async function orderConflict(env: Env): Promise<Response> {
+  return json({
+    error: "The collection order changed. Review the saved order before moving a link.",
+    currentOrder: await currentCardOrder(env),
+  }, 409);
+}
+
 const defaults = {
   title: "Linkarooie",
   // Keep these defaults identical to app.manifest.json: Init prefills from the
@@ -233,7 +252,7 @@ const app = {
           !req.headers.get("Authorization")
         )
           return error("Write origin is not authorised", 403);
-        const b = await readJSON(req,path==='/api/cards'?32768:8192);
+        const b = await readJSON(req, path === "/api/cards" ? 32768 : path === "/api/reorder" ? 16384 : 8192);
         if (["resource", "configuration", "source_resource", "source_configuration"].some(key => Object.hasOwn(b,key)))
           return error("Use an explicit supported source selection.");
         const selectedSource = Object.hasOwn(b, "source")
@@ -260,29 +279,32 @@ const app = {
           return json({ok:true,...value});
         }
         if (path === "/api/reorder") {
-          if (
-            !Array.isArray(b.ids) ||
-            b.ids.length > cardLimit ||
-            new Set(b.ids).size !== b.ids.length
-          )
+          if (!isCardOrder(b.ids))
             return error("Supply a unique order of up to 64 cards");
-          const { results } = await env.DB.prepare("SELECT id FROM cards").all<{
-            id: string;
-          }>();
-          if (
-            b.ids.length !== results.length ||
-            b.ids.some((id: unknown) => !results.some((c) => c.id === id))
-          )
+          if (b.expectedOrder === undefined && !req.headers.get("Authorization")?.startsWith("Bearer "))
+            return orderConflict(env);
+          const expected = b.expectedOrder === undefined ? await currentCardOrder(env) : b.expectedOrder;
+          if (!isCardOrder(expected))
+            return error("Supply the card order shown before this move.");
+          if (b.ids.length !== expected.length || b.ids.some((id: string) => !expected.includes(id)))
             return error("Order must include every current card");
-          await env.DB.batch(
-            b.ids.map((id: string, i: number) =>
-              env.DB.prepare("UPDATE cards SET position=? WHERE id=?").bind(
-                i,
-                id,
-              ),
-            ),
-          );
-          return json({ ok: true });
+          if (!b.ids.length)
+            return (await currentCardOrder(env)).length ? orderConflict(env) : json({ ok: true });
+
+          // Materialize the comparison once, before the statement changes positions.
+          const { results } = await env.DB.prepare(`
+            WITH previous_order AS MATERIALIZED (
+              SELECT json_group_array(id) AS ids
+              FROM (SELECT id FROM cards ORDER BY position,id)
+            ), desired_order AS (
+              SELECT value AS id, key AS position FROM json_each(?1)
+            )
+            UPDATE cards SET position = desired_order.position
+            FROM desired_order
+            WHERE cards.id = desired_order.id AND (SELECT ids FROM previous_order) = ?2
+            RETURNING cards.id
+          `).bind(JSON.stringify(b.ids), JSON.stringify(expected)).all();
+          return results.length === b.ids.length ? json({ ok: true }) : orderConflict(env);
         }
         const status = ["draft", "published", "hidden"].includes(b.status)
           ? b.status
