@@ -431,37 +431,44 @@ if (cards) {
         retry.disabled = false;
       }
     }
-    form
-      .querySelector<HTMLElement>("[data-preview-card]")!
+    const openPreview = form.querySelector<HTMLButtonElement>(
+      "[data-preview-card]",
+    )!;
+    preview
+      .querySelector<HTMLButtonElement>("[data-close-card-preview]")!
       .addEventListener("click", () => {
-        if (!form.reportValidity()) return;
-        const data = Object.fromEntries(new FormData(form)) as Record<
-          string,
-          string
-        >;
-        try {
-          const url = new URL(data.url);
-          if (
-            url.protocol !== "https:" ||
-            url.username ||
-            url.password ||
-            url.href.length > 2048
-          )
-            throw Error("Use a public HTTPS destination.");
-          const link = preview.querySelector<HTMLAnchorElement>("a")!;
-          link.href = url.href;
-          link.querySelector<HTMLElement>("strong")!.textContent = data.title;
-          link.querySelector<HTMLElement>("span")!.textContent =
-            data.description;
-          link.querySelector<HTMLElement>("small")!.textContent = url.hostname;
-          preview.hidden = false;
-          status.textContent = "Preview updated. Nothing has been saved.";
-        } catch (cause) {
-          const error = failure(cause);
-          status.textContent = error.message;
-          preview.hidden = true;
-        }
+        preview.hidden = true;
+        openPreview.focus();
       });
+    openPreview.addEventListener("click", () => {
+      if (!form.reportValidity()) return;
+      const data = Object.fromEntries(new FormData(form)) as Record<
+        string,
+        string
+      >;
+      try {
+        const url = new URL(data.url);
+        if (
+          url.protocol !== "https:" ||
+          url.username ||
+          url.password ||
+          url.href.length > 2048
+        )
+          throw Error("Use a public HTTPS destination.");
+        const link = preview.querySelector<HTMLAnchorElement>("a")!;
+        link.href = url.href;
+        link.querySelector<HTMLElement>("strong")!.textContent = data.title;
+        link.querySelector<HTMLElement>("span")!.textContent = data.description;
+        link.querySelector<HTMLElement>("small")!.textContent = url.hostname;
+        preview.hidden = false;
+        status.textContent = "Preview updated. Nothing has been saved.";
+        preview.focus();
+      } catch (cause) {
+        const error = failure(cause);
+        status.textContent = error.message;
+        preview.hidden = true;
+      }
+    });
     form.addEventListener("input", () => {
       preview.hidden = true;
       status.textContent = "";
@@ -510,11 +517,23 @@ if (cards) {
       }
     });
   }
+  const updateOrderControls = () => {
+    for (const row of cards.querySelectorAll<HTMLElement>("[data-card]")) {
+      row
+        .querySelector("[data-move=up]")!
+        .setAttribute("aria-disabled", String(!row.previousElementSibling));
+      row
+        .querySelector("[data-move=down]")!
+        .setAttribute("aria-disabled", String(!row.nextElementSibling));
+    }
+  };
+  updateOrderControls();
   cards.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
       "button[data-move], button[data-status], button[data-delete]",
     );
-    if (!button || busy) return;
+    if (!button || busy || button.getAttribute("aria-disabled") === "true")
+      return;
     const row = button.closest<HTMLElement>("[data-card]")!;
     if (
       button.dataset.delete &&
@@ -523,8 +542,10 @@ if (cards) {
       )
     )
       return;
+    const restoreActionFocus = document.activeElement === button;
     const unlock = lock();
     if (!unlock) return;
+    let reorderedFocus: HTMLElement | null = null;
     try {
       if (button.dataset.move) {
         const other =
@@ -539,8 +560,14 @@ if (cards) {
         await request("/api/reorder", {
           ids: order.map((card) => card.dataset.card),
         });
-        if (button.dataset.move === "up") cards.insertBefore(row, other);
-        else cards.insertBefore(other, row);
+        const moving = button.dataset.move === "up" ? row : other;
+        const target = moving === row ? other : row;
+        const focused = document.activeElement;
+        if (focused instanceof HTMLElement && moving.contains(focused)) {
+          reorderedFocus = focused;
+        }
+        cards.insertBefore(moving, target);
+        updateOrderControls();
         output.textContent = "Collection order saved.";
       } else {
         await request("/api/cards", {
@@ -567,7 +594,10 @@ if (cards) {
       message(error);
     } finally {
       unlock();
-      if (button.isConnected) button.focus();
+      if (document.activeElement === document.body) {
+        const target = reorderedFocus ?? (restoreActionFocus ? button : null);
+        if (target?.isConnected) target.focus();
+      }
     }
   });
   // Link presentation is saved independently from card content and visibility.

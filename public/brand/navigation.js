@@ -21,6 +21,33 @@ theme.addEventListener("click", () => {
     catch { }
     themeLabel();
 });
+const appearanceOptions = document.querySelectorAll("[data-collection-solid]");
+if (appearanceOptions.length) {
+    const appearanceKey = "showcase:collection-solid";
+    const setAppearance = (solid) => {
+        document.documentElement.toggleAttribute("data-collection-solid", solid);
+        appearanceOptions.forEach((option) => option.setAttribute("aria-pressed", String(solid)));
+    };
+    try {
+        setAppearance(localStorage.getItem(appearanceKey) === "true");
+    }
+    catch {
+        setAppearance(false);
+    }
+    appearanceOptions.forEach((option) => {
+        option.hidden = false;
+        option.addEventListener("click", () => {
+            const solid = option.getAttribute("aria-pressed") !== "true";
+            setAppearance(solid);
+            try {
+                localStorage.setItem(appearanceKey, String(solid));
+            }
+            catch {
+                // Keep the selected appearance on this page.
+            }
+        });
+    });
+}
 const gallerySearch = document.querySelector("#gallery-search");
 if (gallerySearch) {
     const items = [
