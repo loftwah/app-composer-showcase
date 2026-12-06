@@ -20,6 +20,36 @@ theme.addEventListener("click", () => {
   themeLabel();
 });
 
+const appearanceOptions = document.querySelectorAll<HTMLButtonElement>(
+  "[data-collection-solid]",
+);
+if (appearanceOptions.length) {
+  const appearanceKey = "showcase:collection-solid";
+  const setAppearance = (solid: boolean) => {
+    document.documentElement.toggleAttribute("data-collection-solid", solid);
+    appearanceOptions.forEach((option) =>
+      option.setAttribute("aria-pressed", String(solid)),
+    );
+  };
+  try {
+    setAppearance(localStorage.getItem(appearanceKey) === "true");
+  } catch {
+    setAppearance(false);
+  }
+  appearanceOptions.forEach((option) => {
+    option.hidden = false;
+    option.addEventListener("click", () => {
+      const solid = option.getAttribute("aria-pressed") !== "true";
+      setAppearance(solid);
+      try {
+        localStorage.setItem(appearanceKey, String(solid));
+      } catch {
+        // Keep the selected appearance on this page.
+      }
+    });
+  });
+}
+
 const gallerySearch =
   document.querySelector<HTMLInputElement>("#gallery-search")!;
 if (gallerySearch) {
