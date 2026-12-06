@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {profileConfiguration,decoration,presentation,decorateCards,icon} from '../src/profile.ts';
 import worker from '../src/worker.ts';
+import { sessionCookie } from '../src/common.ts';
 const cfg={title:'Fictional garden',intro:'Public fictional notes',theme:'midnight',layout:'compact',handle:'garden.studio',website:'https://example.test/',github:'https://github.com/example',bluesky:'',linkedin:''};
 const database=()=>{
  const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');sqlite.exec(readFileSync(new URL('../migrations/0001.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0002_scoped_sources.sql',import.meta.url),'utf8'));
@@ -219,4 +220,47 @@ test('owner can publish a curated link with no Guestbook configuration', async (
  } finally {
   f.sqlite.close();
  }
+});
+
+
+test('reorder compares the visible order atomically and keeps the current order on conflict', async () => {
+  const f = fixture();
+  const addresses = ['a', 'b', 'c'].map((id) => 'https://example.test/' + id);
+  try {
+    const ids = [];
+    for (const [index, url] of addresses.entries()) {
+      const created = await f.request('/api/cards', { title: 'Fixture ' + index, url, status: index === 2 ? 'hidden' : 'published' });
+      assert.equal(created.status, 201);
+      ids.push((await created.json()).id);
+    }
+    const [a, b, c] = ids;
+    const ownerOrder = async () => (await (await f.request('/api/export')).json()).cards.map(({ id }) => id);
+    const before = await ownerOrder();
+    assert.deepEqual(before, ids);
+
+    const requests = [[b, a, c], [a, c, b]].map((order) => ({ ids: order, expectedOrder: before }));
+    const replies = await Promise.all(requests.map((request) => f.request('/api/reorder', request)));
+    assert.deepEqual(replies.map(({ status }) => status).sort(), [200, 409]);
+    const winningOrder = requests[replies.findIndex(({ status }) => status === 200)].ids;
+    const refused = replies.find(({ status }) => status === 409);
+    assert.deepEqual((await refused.json()).currentOrder, winningOrder);
+    assert.deepEqual(await ownerOrder(), winningOrder);
+
+    const cookie = (await sessionCookie(f.env, 'showcase_session', '')).split(';')[0];
+    const legacyTab = await worker.fetch(new Request('https://showcase.example.test/api/reorder', {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: 'https://showcase.example.test', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    }), f.env, { waitUntil() {} });
+    assert.equal(legacyTab.status, 409);
+    assert.deepEqual(await ownerOrder(), winningOrder);
+
+    const retry = await f.request('/api/reorder', { ids, expectedOrder: winningOrder });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await ownerOrder(), ids);
+    const visible = await (await f.request('/api/cards', undefined, false)).json();
+    assert.deepEqual(visible.cards.map(({ id }) => id), [a, b]);
+  } finally {
+    f.sqlite.close();
+  }
 });
