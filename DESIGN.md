@@ -4,8 +4,8 @@ description: Existing collection and profile presentation
 colors: {
   charcoal: "#17181b", dark-text: "#f2f3f5", dark-muted: "#afb3bb", dark-surface: "#23252a",
   dark-field: "#1d1f23", dark-border: "#444952", dark-control: "#797f8a", orange: "#ff9b55",
-  warm-light: "#faf9f7", light-text: "#22252b", light-muted: "#5c616a", light-surface: "#efeeea",
-  light-field: "#fff", light-border: "#d3d1cc", light-control: "#747983", burnt-orange: "#a63d08",
+  light-bg: "#fff", light-text: "#22252b", light-muted: "#5c616a", light-surface: "#f2f2f2",
+  light-field: "#fff", light-border: "#d2d2d2", light-control: "#777", burnt-orange: "#a63d08",
   lime: "#a5fd0e", purple: "#7e22ce", paper: "#f4f0e8", graphite: "#252923"
 }
 typography:
@@ -23,7 +23,7 @@ Preserve the incumbent editorial collection: illustrated hero, readable profile 
 
 ## Colors
 
-Dark is the default; the saved light choice uses warm-light surfaces. Orange marks primary actions, handles, icons and focus. Muted text carries descriptions, destinations, captions and placeholders; borders separate content without enclosing every item.
+Dark is the default; the saved light choice uses white and neutral grey surfaces. Orange marks primary actions, handles, icons and focus. Muted text carries descriptions, destinations, captions and placeholders; borders separate content without enclosing every item.
 
 ## Typography
 
