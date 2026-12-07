@@ -178,8 +178,11 @@ test("invalid owner destinations fail closed and request query data cannot choos
 
 // Both return links (mounted composition-home and standalone owner secondary) must
 // use the current bundled canonical mark, never the superseded 20261018 one.
-test("Composer return links use the bundled current mark in mounted and owner contexts",async()=>{
- const mounted=await html("Fixture","","/showcase","showcase","midnight","Description","https://composer.loftwah.com","/").text();
+test("mounted readers lead with Linkarooie and owner returns keep the Composer mark",async()=>{
+ const reader=await html("Fixture","","/showcase","showcase","midnight","Description","https://composer.loftwah.com","/").text();
+ assert.match(reader, /<a class="linkarooie-brand" href="\/showcase\/"><img src="\/showcase\/brand\/linkarooie-icon-20261018-96\.png" width="40" height="40" alt=""><span>Link<em>arooie<\/em><\/span><\/a>/);
+ assert.match(reader, /<nav aria-label="Collection navigation">[^]*?<a href="\/">App Composer<\/a><\/nav>/);
+ const mounted=await html("Fixture","","/showcase","showcase","midnight","Description","https://composer.loftwah.com","/owner").text();
  assert.match(mounted,/<a class="composer-return composition-home" href="\/"><img src="\/showcase\/brand\/composer-icon-20261022b-96\.png" width="28" height="28" alt="">/);
  assert.doesNotMatch(mounted,/composer-icon-20261018-96\.png/);
  const owner=await html("Fixture","","","showcase","midnight","Description","https://showcase.loftwah.com","/owner").text();
