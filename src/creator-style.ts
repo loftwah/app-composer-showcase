@@ -68,6 +68,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
     --lens: #100d29c9;
     --glass-ink: #fff;
     --muted: #e2e0f8;
+    --sky-base: #090520;
     --veil: linear-gradient(#0c03252b, #0c032554);
     --drop: #0303188c;
     --sky:
@@ -87,6 +88,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
     --lens: #ffffffd9;
     --glass-ink: #160a35;
     --muted: #393254;
+    --sky-base: #f4f2ff;
     --veil: linear-gradient(#ffffff14, #ffffff55);
     --drop: #44237343;
     --sky:
@@ -96,11 +98,6 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
       radial-gradient(ellipse 60% 43% at 0 47%, #a2f5ff, transparent),
       linear-gradient(145deg, #ece1ff, #fbfaff 52%, #eddcff 73%, transparent);
     --refraction: linear-gradient(126deg, #5feaff54, transparent 34%, #af70ff1a 68%, #ff46982d);
-  }
-  :root:not([data-collection-solid]) body {
-    background-image: var(--veil), var(--sky);
-    background-size: 100% clamp(60rem, 110vh, 94rem);
-    background-repeat: no-repeat;
   }
   :root:not([data-collection-solid]) :is(body > header, .creator-hero, .creator-contribution, .collection-material, .card-draft-preview, .invitation-studio, dialog) {
     background: var(--refraction), var(--lens);
@@ -194,9 +191,12 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
       radial-gradient(ellipse 79% 108% at -25% -55%, transparent 78%, #21ffe43d 92%, #adfffb88 92.6%, transparent 93%);
   }
   :root:not([data-collection-solid]) body {
-    background-image: var(--veil), var(--ribbon), var(--sky);
-    background-size: 100% clamp(58rem, 110vh, 100rem);
-    background-repeat: repeat-y;
+    background-color: var(--sky-base);
+    background-image:
+      linear-gradient(transparent 65%, var(--sky-base) 99%),
+      var(--veil), var(--ribbon), var(--sky);
+    background-size: 100% clamp(58rem, 110svh, 100rem);
+    background-repeat: no-repeat;
   }
   :root:not([data-collection-solid]) :is(.creator-avatar) { box-shadow: var(--float); }
   @media (prefers-reduced-motion: no-preference) {
