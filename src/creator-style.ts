@@ -102,7 +102,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
   }
 }
 
-@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
   :root:not([data-collection-solid]) {
     --sky-base: #0d1116;
     --wash: #163535;
