@@ -63,90 +63,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
   .card-draft-preview:focus{outline-color:Highlight}
 }
 /* The refraction lives in the interface, outside the artwork and export surfaces. */
-@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
-  :root:not([data-collection-solid]) {
-    --lens: #100d29c9;
-    --glass-ink: #fff;
-    --muted: #e2e0f8;
-    --sky-base: #090520;
-    --veil: linear-gradient(#0c03252b, #0c032554);
-    --drop: #0303188c;
-    --sky:
-      radial-gradient(ellipse 106% 38% at 16% -10%, transparent 81%, #7223fb6b 93%, #ff2d88a8 98.3%, #ffc595 99%, transparent 99.65%),
-      radial-gradient(ellipse 100% 52% at 101% 2%, transparent 64%, #7300fd91 88%, #227fffcc 96%, #40fffbbf 99%, transparent 99.8%),
-      radial-gradient(ellipse 66% 52% at -24% 71%, transparent 78%, #a647ff80 94%, #ff47cda8 98%, transparent 99%),
-      radial-gradient(ellipse 62% 46% at 96% 46%, #ff288d8c, transparent),
-      radial-gradient(ellipse 47% 44% at 3% 13%, #05d6fe80, transparent),
-      linear-gradient(145deg, #1e086d, #0d092c 44%, #341074 66%, transparent 98%);
-    --refraction:
-      radial-gradient(ellipse 66% 145% at -6% -18%, #1ce5ff69, transparent 72%),
-      radial-gradient(ellipse 54% 166% at 113% 114%, #ff288568, transparent 83%),
-      linear-gradient(117deg, transparent 48%, #a862ff22 66%, #ffffff15 66.35%, transparent 67%);
-    --float: 0 18px 40px -18px var(--drop);
-  }
-  :root:not([data-collection-solid])[data-theme="light"] {
-    --lens: #ffffffd9;
-    --glass-ink: #160a35;
-    --muted: #393254;
-    --sky-base: #f4f2ff;
-    --veil: linear-gradient(#ffffff14, #ffffff55);
-    --drop: #44237343;
-    --sky:
-      radial-gradient(ellipse 110% 40% at 16% -10%, transparent 86%, #b577ff8f 96%, #ff5cb8b8 98.3%, #ffa566 99%, transparent 99.65%),
-      radial-gradient(ellipse 100% 52% at 101% 2%, transparent 75%, #bfaaff80 94%, #00d8f5aa 99%, transparent 99.8%),
-      radial-gradient(ellipse 66% 54% at 102% 25%, #ffc7ed, transparent),
-      radial-gradient(ellipse 60% 43% at 0 47%, #a2f5ff, transparent),
-      linear-gradient(145deg, #ece1ff, #fbfaff 52%, #eddcff 73%, transparent);
-    --refraction: linear-gradient(126deg, #5feaff54, transparent 34%, #af70ff1a 68%, #ff46982d);
-  }
-  :root:not([data-collection-solid]) :is(body > header, .creator-hero, .creator-contribution, .collection-material, .card-draft-preview, .invitation-studio, dialog) {
-    background: var(--refraction), var(--lens);
-    box-shadow: var(--float);
-    -webkit-backdrop-filter: blur(24px) saturate(165%);
-    backdrop-filter: blur(24px) saturate(165%);
-  }
-  :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):not(:disabled, [aria-pressed="true"]) {
-    border-radius: 14px;
-    box-shadow: 0 6px 14px -4px var(--drop);
-  }
-  @media (hover: hover) {
-    :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):not(:disabled):hover {
-      box-shadow: 0 10px 22px -6px var(--drop);
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):not(:disabled) {
-      transition: translate 180ms ease-out, scale 180ms ease-out, box-shadow 200ms ease-out;
-    }
-    @media (hover: hover) {
-      :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):not(:disabled):hover { translate: 0 -2px; }
-    }
-    :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):not(:disabled):active { translate: 0 1px; scale: .97; }
-  }
-  :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):not(:disabled):active {
-    box-shadow: inset 0 3px 8px var(--drop);
-  }
-  :root:not([data-collection-solid]) main h1 {
-    color: var(--glass-ink);
-    text-shadow: -.035em .03em 0 #00dfff9c, .035em .055em 0 #ff308e92, 0 .16em .35em var(--drop);
-  }
-  :root:not([data-collection-solid]) body > header {
-    margin-block-start: 12px;
-    width: calc(100% - 24px);
-    padding-block: 13px;
-    border-radius: 24px;
-  }
-  :root:not([data-collection-solid]) main h1 { letter-spacing: -.04em; text-wrap: balance; }
-  :root:not([data-collection-solid]) .creator-hero { border-radius: 24px; padding: 8px; }
-  :root:not([data-collection-solid]) .creator-banner { border-radius: 18px; }
-  :root:not([data-collection-solid]) .creator-identity { padding-inline: clamp(8px, 2vw, 24px); }
-  :root:not([data-collection-solid]) .creator-link {
-    background: var(--refraction), var(--lens);
-    box-shadow: 0 9px 24px -9px var(--drop);
-    border-radius: 18px;
-  }
-  :root:not([data-collection-solid]) .creator-link:is(:hover, :focus-visible) { background-color: var(--surface); }
-}
+
 @media screen {
   main:has(.creator-hero) { padding-top: 18px; }
   :root:not([data-collection-solid]) .creator-hero { border-radius: 30px; padding: 12px; }
@@ -159,7 +76,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
   :root:not([data-collection-solid]) .creator-hero .profile-social { gap: 0 18px; }
   :root:not([data-collection-solid]) .creator-identity:not(:has(.creator-avatar)) .creator-heading { grid-column: 1/-1; }
   :root:not([data-collection-solid]) .creator-jump { gap: 8px; padding: 18px 0; }
-  :root:not([data-collection-solid]) .creator-jump a { padding: 6px 14px; font-size: 14px; color: var(--fg); background-color: var(--lens); }
+  :root:not([data-collection-solid]) .creator-jump a { padding: 6px 14px; font-size: 14px; color: var(--fg); background-color: var(--surface); }
   :root:not([data-collection-solid]) .creator-jump a:hover { color: var(--accent); }
   .creator-section:has(.creator-featured) { margin-top: 0; }
   @media (min-width: 920px) {
@@ -187,26 +104,71 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
 
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
   :root:not([data-collection-solid]) {
-    --ribbon: radial-gradient(ellipse 94% 84% at 83% 110%, transparent 75%, #45ffbf22 87%, #ff9dda88 88%, transparent 88.6%),
-      radial-gradient(ellipse 79% 108% at -25% -55%, transparent 78%, #21ffe43d 92%, #adfffb88 92.6%, transparent 93%);
-  }
-  :root:not([data-collection-solid]) body {
-    background-color: var(--sky-base);
-    background-image:
-      linear-gradient(transparent 65%, var(--sky-base) 99%),
-      var(--veil), var(--ribbon), var(--sky);
-    background-size: 100% clamp(58rem, 110svh, 100rem);
-    background-repeat: no-repeat;
-  }
-  :root:not([data-collection-solid]) :is(.creator-avatar) { box-shadow: var(--float); }
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not([data-collection-solid]) :is(.creator-avatar) {
-      transition: transform .5s cubic-bezier(.16,.85,.25,1.1);
+    --sky-base: #0d1116;
+    --wash: #163535;
+    --highlight: #beff59;
+    --panel: color-mix(in srgb, var(--sky-base) 92%, white);
+    --float: 0 16px 38px -18px #0009;
+    &[data-theme="light"] {
+      --sky-base: #f6f8f9;
+      --wash: #daf2eb;
+      --highlight: #355d0a;
+      --panel: white;
+      --float: 0 16px 38px -18px #19274238;
     }
-    @media (hover:hover) {
-      :root:not([data-collection-solid]) :is(.creator-hero):is(:hover,:focus-within) :is(.creator-avatar) {
-        transform: perspective(55rem) translateY(-5px) rotateY(-6deg) rotateZ(-1.5deg);
-      }
+    body {
+      background-color: var(--sky-base);
+      background-image:
+        linear-gradient(transparent 40%, var(--sky-base) 99%),
+        radial-gradient(ellipse 78% 88% at 80% 0%, var(--wash), transparent);
+      background-size: 100% 48rem;
+      background-repeat: no-repeat;
+    }
+    body > header { background: none; padding-block: 16px; }
+    main h1 { text-wrap: balance; letter-spacing: -.04em; }
+    main h2 { letter-spacing: -.025em; text-wrap: balance; }
+    main :is(button, .button) { border-radius: 10px; }
+    main :is(input:not([type=checkbox],[type=radio],[type=range]), textarea) { border-radius: 8px; }
+    main summary { cursor: pointer; }
+    main :is(button, .button):not(:disabled) { min-height: 42px; }
+    @media (max-width: 640px) {
+      body > header { padding-block: 12px; }
+    }
+    main:has(.creator-hero) { max-width: 1240px; }
+    .creator-hero { padding: 0; background: none; }
+    .creator-hero .creator-banner { width: 100%; border-radius: 14px; object-fit: cover; }
+    .creator-hero .creator-identity { padding: 0 4px; }
+    .creator-hero .creator-handle { color: var(--highlight); }
+    .creator-hero .profile-social { row-gap: 4px; }
+    .creator-jump { padding: 12px 0 22px; gap: 4px 18px; }
+    .creator-jump a { background: none; padding: 8px 0; font-weight: 650; }
+    .creator-jump a:is(:hover,:focus-visible) { color: var(--highlight); text-decoration: underline; text-underline-offset: .35em; }
+    .creator-section .creator-links { gap: 0 24px; }
+    .creator-section-title { padding-top: 10px; }
+    .creator-section .creator-link { background: none; padding: 15px 4px; border-radius: 8px; translate: none; box-shadow: none; }
+    .creator-section .creator-link-icon { color: var(--highlight); }
+    .creator-section .creator-featured { gap: 10px; }
+    .creator-section .creator-pick { background: var(--panel); padding: 18px; border-radius: 14px; }
+    .creator-section .creator-link:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--highlight) 13%, var(--panel)); translate: none; box-shadow: none; }
+    .creator-contribution, .creator-search { background: var(--panel); padding: clamp(16px,2vw,28px); border-radius: 14px; }
+    @media (min-width: 1060px) {
+      main:has(.creator-hero) { display: grid; grid-template-columns: minmax(0,32%) minmax(0,1fr); column-gap: clamp(32px,4vw,64px); align-items: start; padding-top: 36px; }
+      main:has(.creator-hero) > :not(.creator-hero) { grid-column: 1 / -1; min-width: 0; }
+      main:has(.creator-hero) > :is(.creator-jump, #featured) { grid-column: 2; }
+      main:has(.creator-hero) > .creator-contribution { margin-top: 36px; }
+      main .creator-hero:has(.creator-banner), main .creator-hero { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
+      main .creator-hero .creator-banner { aspect-ratio: 1.55; min-height: 0; height: auto; }
+      main .creator-hero .creator-identity { grid-template-columns: 60px minmax(0,1fr); gap: 16px; }
+      main .creator-hero .creator-avatar { width: 60px; height: 60px; }
+      main .creator-hero .creator-heading h1 { font-size: clamp(32px,3vw,44px); overflow-wrap: anywhere; }
+      main .creator-jump { padding-top: 0; }
+    }
+    @media (max-width: 919px) {
+      .creator-hero .creator-banner { aspect-ratio: 2.6; }
+      .creator-hero .creator-identity { padding-top: 14px; }
+      .creator-jump { display: flex; flex-wrap: wrap; gap: 6px; justify-content: start; padding-block: 18px; }
+      .creator-jump a { min-height: 38px; padding: 8px 12px; background: var(--panel); border-radius: 9px; }
+      .creator-section .creator-pick { padding: 14px; }
     }
   }
 }
