@@ -62,4 +62,60 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
   .card-actions>[aria-disabled=true]{opacity:1;color:GrayText}
   .card-draft-preview:focus{outline-color:Highlight}
 }
+/* Keep the working surface opaque when the reader requests solid controls. */
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  :root:not([data-collection-solid]) {
+    --lens: rgb(24 32 48 / 68%);
+    --shine: rgb(255 255 255 / 30%);
+    --edge: rgb(191 221 255 / 14%);
+    --drop: rgb(1 9 24 / 26%);
+    --light: #17bdbb;
+    --sky: radial-gradient(ellipse 65% 33rem at 82% 0, color-mix(in srgb, var(--light) 33%, transparent), transparent),
+      radial-gradient(ellipse 46% 31rem at 3% 28rem, #2dd4e022, transparent),
+      linear-gradient(157deg, transparent 32%, #82d7ff12 42%, #a4e2ff21 42.15%, transparent 42.45%, transparent 46%, #98abff10 51%, transparent 67%);
+    --rim: inset 0 1px 0 var(--shine), inset 1px 0 0 var(--edge), inset -1px -1px 0 var(--edge);
+  }
+  :root:not([data-collection-solid])[data-theme="light"] {
+    --lens: rgb(255 255 255 / 76%);
+    --shine: white;
+    --edge: rgb(122 152 191 / 23%);
+    --drop: rgb(27 57 110 / 11%);
+    --light: color-mix(in srgb, #17bdbb 58%, white);
+  }
+  :root:not([data-collection-solid]) body {
+    background-image: var(--sky);
+    background-size: 100% 64rem;
+    background-repeat: no-repeat;
+  }
+  :root:not([data-collection-solid]) :is(body > header, .creator-hero, .creator-contribution, .collection-material, .card-draft-preview, .invitation-studio, dialog) {
+    background: linear-gradient(122deg, var(--edge), transparent 26%, transparent 76%, rgb(129 195 255 / 8%)), var(--lens);
+    box-shadow: var(--rim), 0 14px 38px -9px var(--drop);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    backdrop-filter: blur(20px) saturate(145%);
+  }
+  :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):not(:disabled, [aria-pressed="true"]) {
+    border-radius: 14px;
+    background-image: linear-gradient(165deg, rgb(255 255 255 / 17%), transparent 55%, rgb(0 19 48 / 7%));
+    box-shadow: var(--rim), 0 5px 11px -3px var(--drop);
+  }
+  :root:not([data-collection-solid]) :where(header button, .button, .profile-share button, .creator-jump a):enabled:active {
+    box-shadow: inset 0 2px 5px var(--drop);
+  }
+  :root:not([data-collection-solid]) body > header {
+    margin-block-start: 12px;
+    width: calc(100% - 24px);
+    padding-block: 13px;
+    border-radius: 24px;
+  }
+  :root:not([data-collection-solid]) main h1 { letter-spacing: -.04em; text-wrap: balance; }
+  :root:not([data-collection-solid]) .creator-hero { border-radius: 24px; padding: 8px; }
+  :root:not([data-collection-solid]) .creator-banner { border-radius: 18px; }
+  :root:not([data-collection-solid]) .creator-identity { padding-inline: clamp(8px, 2vw, 24px); }
+  :root:not([data-collection-solid]) .creator-link {
+    background-color: var(--lens);
+    box-shadow: var(--rim), 0 9px 24px -9px var(--drop);
+    border-radius: 18px;
+  }
+  :root:not([data-collection-solid]) .creator-link:is(:hover, :focus-visible) { background-color: var(--surface); }
+}
 `;
