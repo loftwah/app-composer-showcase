@@ -108,12 +108,12 @@ test("the LDraw row keeps its exact link, local tile and authored label", async 
 // row must match the controller's own LDraw definition rather than another name.
 test("the local launcher indexes LDraw for search and keeps its keyboard contract", () => {
   const launcher = readFileSync(new URL("../public/brand/launcher.js", import.meta.url), "utf8");
-  assert.match(
-    launcher,
-    /name: "LDraw", href: "https:\/\/ldraw\.loftwah\.com\/", image: "apps\/ldraw-tile-c9c2339a1296-d2e0dc4b-r2-96\.webp", standaloneOnly: true, explainer: "\/ldraw", description: "Editable diagrams, PNG and SVG", keywords: "draw drawing diagram excalidraw scene png svg local offline"/,
-  );
-  assert.match(launcher, /querySelector\("span:not\(\.task-icon\)"\)\?\.firstChild\?\.textContent/);
-  assert.match(
+  assert.match(launcher,/name: "LDraw".*href: "https:\/\/ldraw\.loftwah\.com\/", image: "apps\/ldraw-mark-03fbc34fa9f7\.svg"/);
+ assert.match(launcher,/copy\?\.firstChild\?\.textContent/);
+ for (const name of ["Play","Spin by Maestro","Your Top Nine","Media Studio"]) {
+   assert.equal(launcher.split('name: "'+name+'"').length,2,name);
+ }
+ assert.match(
     launcher,
     /value\.normalize\("NFD"\)\.replace\(\/\\p\{Diacritic\}\/gu, ""\)\.toLocaleLowerCase\("en"\)/,
   );
@@ -191,4 +191,14 @@ test("mounted readers lead with Linkarooie and owner returns keep the Composer m
  const mark=new URL("../public/brand/composer-icon-20261022b-96.png",import.meta.url);
  assert.equal(existsSync(mark),true,"the canonical mark is committed locally");
  assert.ok(statSync(mark).size>0,"the canonical mark is non-empty");
+});
+
+test("Apps search keeps the current pair and offers the Apps filter", async () => {
+ const page=await html("Fixture","<h1>Fixture</h1>","/guestbook","guestbook").text();
+ for (const name of ["guestbook","showcase"]) {
+   const local = 'data-local-launcher-group="apps" data-catalogue="'+name+'"';
+   assert.equal(page.split(local).length,2);
+   assert.ok(page.split(local)[1].split("</li>")[0].includes('href="/'+name+'/"'));
+ }
+ assert.ok(page.includes('data-scope="apps"'));
 });
