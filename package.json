@@ -14,7 +14,9 @@
     "lint": "node scripts/build-source.mjs --lint",
     "format:check": "node scripts/format-source.mjs --check",
     "format": "node scripts/format-source.mjs --write",
-    "build": "pnpm check:types && node scripts/run-worker.mjs build"
+    "build": "pnpm check:types && pnpm build:worker",
+    "build:worker": "node scripts/run-worker.mjs build",
+    "release:watchdog": "node scripts/release-watchdog.mjs --repo loftwah/app-composer-showcase --check-stuck --retry-pending"
   },
   "devDependencies": {
     "wrangler": "4.162.0",

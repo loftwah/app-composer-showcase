@@ -12,7 +12,7 @@ Use Node 22, pnpm 12.8.1 and the committed lockfile (`pnpm install --frozen-lock
 | `pnpm test` | Behavior, guarded edit/recovery, provider revocation and sharing regressions with fictional fixtures. |
 | `pnpm build` | Type/parity gate and a credential-free Wrangler dry run with exact identity defines. |
 | `pnpm check` | Types, generated parity, semantic lint, formatting and tests. |
-| `pnpm deploy` | Exact clean pushed main, full check/build, source recheck, upload and live source/sharing verification. |
+| `pnpm run deploy` | Exact clean pushed main, full check/build, source recheck, upload and live source/sharing verification. |
 
 `src/browser` owns collection search/group reconciliation, tag disclosure keyboard controls, owner login/settings, card edit/preview/reorder/recovery, achievements, tags, profile-settings review/apply and the opt-in usage toggles. The checked `achievement-date.mts`, `profile-settings-fields.mts` and `profile-tag-fields.mts` implementations generate both their readable `public/brand/*.mjs` runtime modules and declarations consumed by the Worker. A declaration cannot silently assert a different implementation. `src/publisher.mts` likewise emits its implementation and declaration together. The two-line `profile-share.js` compatibility entry only imports the maintained shared sharing controller.
 
@@ -31,3 +31,31 @@ may copy this MIT source at an exact application revision with its own isolated
 transport; no app record, account, credential or remote dependency is copied.
 
 Profile-card adoption is authored in `src/share-card.ts`; `src/browser/share-card-studio.ts` extends the existing owner mutation lock and draft protection. Shared bounded raster inspection and complete PNG validation are authored in `src/browser/share-image.mts`, generating the browser/Worker/Node-readable module and declaration. Source emission processes these shared declarations before Worker checking. `scripts/prepare-share-card.mjs` stages only inspected encoded output for the existing committed-assets release route; it has no deployment or owner activation authority. The public fictional example is authored in `src/launch-kit-example.ts` with reproducible recipe and exact image facts in `docs/examples/`.
+
+## Standalone release timing
+
+Use `pnpm run deploy` on clean, reviewed, pushed main. The standalone Worker
+runs all of `pnpm check`, then the same Worker dry run as `pnpm build`.
+The release avoids repeating the type and generated-file checks. On f1c5aae the
+full check took 9.185 seconds, build took 1.626 seconds and a separate repeat of
+the type check took 0.876 seconds. These baseline measurements exclude upload.
+The mounted app has its own release path.
+
+One monotonic clock covers qualification, Worker packaging, source recheck,
+upload, exact public revision and the sharing card. The private
+`.release/timing/receipt-<runId>.json` records each stage and the slowest stage.
+The target is 180 seconds. At 300 seconds the run breaches the limit. A slow
+verified deployment keeps serving and the receipt records the missed target.
+A missing or mismatched revision cannot pass.
+
+The reporter uses the signed-in GitHub CLI for this repository’s issues.
+For a dedicated runner use an issues-write grant scoped to this repository.
+An overdue run updates one open issue per cause. A failed write stays pending
+under `.release/timing/` and retries at the next release. Run
+`pnpm release:watchdog` after a hard interruption to inspect receipts and
+retry pending writes. A stale receipt with no final evidence remains unfinished.
+The command installs no scheduler and performs no deployments.
+
+The local copy of [the portfolio timing contract](https://github.com/loftwah/app-composer/issues/624)
+follows Carry / forward’s in-progress reporting. Run
+`node --test tests/release-timing.test.mjs` for the fake-clock and failure cases.

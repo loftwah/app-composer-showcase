@@ -40,7 +40,12 @@ function releaseFixture(action, initialAction = "") {
       '{"id":"fictional-showcase","contract":1}',
     );
     writeFileSync(join(workspace, "package.json"), '{"type":"module"}');
-    writeFileSync(join(workspace, ".gitignore"), "dist/\n");
+    writeFileSync(join(workspace, ".gitignore"), "dist/\n.release/\n");
+    mkdirSync(join(workspace, "lib"));
+    copyFileSync(
+      new URL("../scripts/lib/release-timing.mjs", import.meta.url),
+      join(workspace, "lib", "release-timing.mjs"),
+    );
     writeFileSync(
       join(workspace, "wrangler.jsonc"),
       '{"name":"fictional-state","main":"worker.ts","assets":{"directory":"public"}}',
@@ -73,7 +78,7 @@ import {appendFileSync,writeFileSync} from 'node:fs';
 const git=args=>execFileSync('git',args,{stdio:'ignore'});
 const action=process.env.RELEASE_FIXTURE_ACTION;
 if(process.argv[2]==='check') { console.log('fixture:check'); process.exit(0); }
-if(process.argv[2]==='build') {
+if(process.argv[2]==='build:worker') {
   console.log('fixture:build');
   if(action==='source') appendFileSync('worker.ts','// Changed during build.\\n');
   if(action==='hidden-target') { git(['update-index','--assume-unchanged','wrangler.jsonc']); appendFileSync('wrangler.jsonc',' '); }

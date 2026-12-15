@@ -1,5 +1,9 @@
+import {
+  createGitHubAdapter,
+  createReleaseRun,
+} from "./lib/release-timing.mjs";
 import { verifySharing } from "./verify-sharing.mjs";
-import { execFileSync } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -62,53 +66,118 @@ const unchanged = () => {
   }
 };
 unchanged();
-execFileSync("pnpm", ["check"], { stdio: "inherit" });
-execFileSync("pnpm", ["build"], { stdio: "inherit" });
-unchanged();
-execFileSync(
-  "pnpm",
-  [
-    "wrangler",
-    "deploy",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
-    "--define",
-    "BUILD_SHA:" + JSON.stringify(sha),
-    "--define",
-    "MANIFEST:" +
-      JSON.stringify(JSON.parse(readFileSync("app.manifest.json", "utf8"))),
-  ],
-  { stdio: "inherit" },
-);
-
-let verified = false;
-for (let attempt = 0; attempt < 12; attempt++) {
-  try {
-    const response = await fetch("https://showcase.loftwah.com/build.json", {
-      headers: { "User-Agent": "Mozilla/5.0 (AppComposer verification)" },
-      signal: AbortSignal.timeout(10000),
+// Leave the event loop free to report overdue checks or uploads without
+// killing an in-flight deployment or changing its arguments.
+function pnpm(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("pnpm", args, { stdio: "inherit" });
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      if (code === 0) resolve();
+      else
+        reject(
+          new Error("pnpm " + args[0] + " failed (" + (signal ?? code) + ")"),
+        );
     });
-    if (response.ok && (await response.json()).revision === sha) {
-      verified = true;
-      break;
+  });
+}
+const repo = "loftwah/app-composer-showcase";
+const target = "https://showcase.loftwah.com";
+const release = createReleaseRun({
+  repo,
+  project: "composer-showcase",
+  sha,
+  releasePath: "scripts/deploy.mjs",
+  kind: "worker-production",
+  receiptDir: ".release/timing",
+  firstEditAt: process.env.SHOWCASE_FIRST_EDIT_AT,
+  github: createGitHubAdapter({ repo }),
+});
+const timer = setInterval(() => {
+  void release
+    .checkThreshold()
+    .catch(() => console.error("Could not persist the delivery timing alert."));
+}, 1000);
+timer.unref();
+try {
+  const pending = await release.flushPending();
+  if (pending.remaining)
+    console.error(
+      "Delivery SLA alert pending. Redacted events will retry on the next run.",
+    );
+  await release.stage("required checks", () => pnpm(["check"]));
+  // check already ran check:types. Retain the same Worker dry run as pnpm build.
+  await release.stage("Worker dry run", () => pnpm(["build:worker"]));
+  await release.stage("reviewed source preflight", () => unchanged());
+  await release.stage("Worker upload", () =>
+    pnpm([
+      "wrangler",
+      "deploy",
+      "--config",
+      "wrangler.jsonc",
+      "--env=",
+      "--define",
+      "BUILD_SHA:" + JSON.stringify(sha),
+      "--define",
+      "MANIFEST:" +
+        JSON.stringify(JSON.parse(readFileSync("app.manifest.json", "utf8"))),
+    ]),
+  );
+  let verified = false;
+  await release.stage("exact live identity", async () => {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      try {
+        const response = await fetch(target + "/build.json", {
+          redirect: "error",
+          cache: "no-store",
+          headers: { "User-Agent": "Mozilla/5.0 (AppComposer verification)" },
+          signal: AbortSignal.timeout(10000),
+        });
+        const identity = response.ok ? await response.json() : null;
+        if (identity?.app === "showcase" && identity.revision === sha) {
+          verified = true;
+          break;
+        }
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 1500));
     }
-  } catch {}
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+  });
+  if (!verified) throw new Error("Live source identity did not converge");
+  // Assets can briefly 404 while a new deployment propagates to the edge. Retry the
+  // sharing probe so a slow asset upload cannot look like a broken social card.
+  let sharingVerified = false;
+  await release.stage("live sharing card", async () => {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      try {
+        await verifySharing(target);
+        sharingVerified = true;
+        break;
+      } catch (error) {
+        if (attempt === 7) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+    }
+  });
+  if (!sharingVerified) throw new Error("Live sharing card did not converge");
+  console.log("Verified live showcase " + sha);
+
+  const receipt = await release.finish({
+    status: "passed",
+    target,
+    liveRevision: sha,
+  });
+  console.log(
+    JSON.stringify({
+      runId: receipt.runId,
+      totalMs: receipt.totalMs,
+      stages: receipt.stages,
+      status: receipt.status,
+      alert: receipt.alert.state,
+    }),
+  );
+} catch (error) {
+  await release.fail(error, { target });
+  throw error;
+} finally {
+  clearInterval(timer);
 }
-if (!verified) throw new Error("Live source identity did not converge");
-// Assets can briefly 404 while a new deployment propagates to the edge. Retry the
-// sharing probe so a slow asset upload cannot look like a broken social card.
-let sharingVerified = false;
-for (let attempt = 0; attempt < 8; attempt++) {
-  try {
-    await verifySharing("https://showcase.loftwah.com");
-    sharingVerified = true;
-    break;
-  } catch (error) {
-    if (attempt === 7) throw error;
-  }
-  await new Promise((resolve) => setTimeout(resolve, 2500));
-}
-if (!sharingVerified) throw new Error("Live sharing card did not converge");
-console.log("Verified live showcase " + sha);
