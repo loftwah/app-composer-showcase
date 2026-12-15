@@ -116,7 +116,10 @@ test('an owner links the exact Guestbook and the profile offers the real form on
     assert.match(page, /Leave a note in the guestbook/);
     assert.match(page, new RegExp(`href="https://guestbook\\.example\\.test/r/${resource}/c/1/contribute"`));
     assert.match(page, /See approved notes/);
-    assert.match(page, /stays private|reviewed by the owner before anyone else/i);
+    assert.match(page, /add your name if you like/i);
+    assert.match(page, /stays private until the owner approves it for the guestbook/i);
+    assert.match(page, /owner chooses which approved notes to feature here/i);
+    assert.doesNotMatch(page.match(/<section class="creator-contribution"[\s\S]*?<\/section>/)[0], /postcard|guest code/i);
     assert.doesNotMatch(page, /hunter2|OWNER_API_TOKEN|not-a-credential/);
 
     const exported = await (await f.request('/api/export')).json();
@@ -172,8 +175,8 @@ for (const state of ['paused', 'closed', 'full']) test(`the ${state} contributio
     assert.equal((await f.request('/api/invitation', { action: 'enable', source })).status, 200);
     const page = await (await f.request('/', undefined, false)).text();
     assert.match(page, /<h2 id="guestbook-note-title">Leave a note<\/h2>/);
-    assert.match(page, /reviewed by the owner before anyone else/i);
-    assert.doesNotMatch(page, /Leave a note in the guestbook/, 'no send CTA unless the source accepts postcards');
+    assert.match(page, /stays private until the owner approves it for the guestbook/i);
+    assert.doesNotMatch(page, /Leave a note in the guestbook/, 'no send CTA unless the source accepts notes');
     assert.match(page, state === 'full' ? /review queue is full/i : new RegExp(`${state === 'paused' ? 'paused' : 'closed'}`, 'i'));
     assert.match(page, /See approved notes/, 'browsing approved notes remains useful');
   } finally { f.close(); }

@@ -8,11 +8,11 @@ export type ContributionView =
   | null;
 
 const note =
-  'Short postcards, reviewed by the owner before anyone else can see them. The owner shares the guest code separately. An approved note can be featured here, but it never appears automatically.';
+  'Write a message and add your name if you like. Your note stays private until the owner approves it for the guestbook. The owner chooses which approved notes to feature here.';
 const stateCopy: Record<Exclude<InvitationState, 'open'>, string> = {
-  paused: 'Guest postcards are paused right now.',
-  closed: 'Guest postcards are closed right now.',
-  full: 'The review queue is full right now, so new postcards wait until it clears.',
+  paused: 'The guestbook is paused right now.',
+  closed: 'The guestbook is closed to new notes.',
+  full: 'The review queue is full. Try again later.',
   unavailable: 'The guestbook cannot be reached right now. No message was sent.',
 };
 
