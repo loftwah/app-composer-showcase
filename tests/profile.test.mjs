@@ -264,3 +264,21 @@ test('reorder compares the visible order atomically and keeps the current order 
     f.sqlite.close();
   }
 });
+
+test('visitor totals count resolved contributions and links, never private or withdrawn cards',async()=>{
+ const f=fixture();try{
+  const page=async()=> (await f.request('/',null,false)).text();
+  const create=async fields=> (await f.request('/api/cards',fields)).json();
+  await f.request('/api/config',cfg);
+  await create({title:'Private',url:'https://example.test/held',status:'draft'});
+  assert.doesNotMatch(await page(),/class="collection-note"|Up to eight picks/);
+  let visible=true;
+  f.env.ITEM_PROVIDER.fetch=async()=>Response.json({contract:1,provider:'guestbook',id:'photo',visibility:visible?'public':'private',title:'Fictional photo',description:'Example',url:f.env.PROVIDER_ORIGIN+'/item/photo',image:f.env.PROVIDER_ORIGIN+'/media/photo'});
+  await create({item:'photo',status:'published'});
+  assert.match(await page(),/class="collection-note">1 contribution</);
+  for(let i=0;i<9;i++)await create({title:'Fictional '+i,url:'https://example.test/'+i,status:'published'});
+  assert.match(await page(),/class="collection-note">9 links · 1 contribution</);
+  visible=false;
+  assert.match(await page(),/class="collection-note">9 links</);
+ }finally{f.sqlite.close();}
+});
