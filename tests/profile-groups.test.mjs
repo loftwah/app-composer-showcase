@@ -46,6 +46,7 @@ test("featured games also appear in Games with their existing IDs and destinatio
       assert(section.includes('data-gallery-id="' + card.id + '"'));
       assert(section.includes('href="' + card.url + '"'));
       assert(section.includes(card.title));
+      assert(section.includes('aria-label="Copy link to ' + card.title + '"'));
     }
   assert(!games.includes("Fictional music"));
   // Every section names itself with a symbol, and no two groups share one.

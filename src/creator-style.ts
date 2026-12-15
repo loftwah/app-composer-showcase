@@ -194,4 +194,13 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
     border-color: transparent;
   }
 }
+.creator-device{grid-column:1/-1;margin:0}
+.creator-section article[data-gallery-item]{position:relative;min-width:0}
+.creator-section .creator-link-end{min-width:32px;justify-content:flex-start;gap:6px;align-items:flex-end}
+.creator-section .creator-copy{position:absolute;bottom:6px;right:0;display:grid;place-items:center;color:var(--accent);background:transparent;padding:0;width:44px;height:44px;border:0;border-radius:9px}
+.creator-featured .creator-copy{right:5px}
+.creator-section .creator-copy:is(:hover,:focus-visible){background:var(--field);outline:2px solid var(--accent)}
+.creator-copy-status:not(:empty){position:absolute;bottom:10px;right:50px;background:var(--panel);color:var(--fg);padding:6px 9px;border-radius:6px;font-size:14px;box-shadow:var(--float)}
+.creator-section .creator-address{position:absolute;bottom:4px;left:4px;right:56px;font-size:14px;background:var(--panel);border-radius:6px;padding:4px;overflow-wrap:anywhere}
+.creator-section .creator-address input{display:block;min-width:0;width:100%;font-size:16px}
 `;
