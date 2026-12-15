@@ -19,7 +19,12 @@ if (
 const sha = git(["rev-parse", "HEAD"]);
 const root = realpathSync(".");
 const remote = git(["remote", "get-url", "origin"]);
-const targetConfig = readFileSync("wrangler.jsonc");
+if (
+  process.env.CLOUDFLARE_ACCOUNT_ID &&
+  process.env.CLOUDFLARE_ACCOUNT_ID !== "1003dc1d93af0ebea56b2f1252f89627"
+)
+  throw Error("Unexpected deployment account.");
+const targetConfig = readFileSync("cloudflare.config.ts");
 const objectFormat = git(["rev-parse", "--show-object-format"]);
 const files = git(["ls-tree", "-r", "-z", sha])
   .split("\0")
@@ -40,7 +45,7 @@ const unchanged = () => {
       git(["rev-parse", "HEAD"]) !== sha ||
       git(["rev-parse", "refs/remotes/origin/main"]) !== sha ||
       git(["remote", "get-url", "origin"]) !== remote ||
-      !readFileSync("wrangler.jsonc").equals(targetConfig)
+      !readFileSync("cloudflare.config.ts").equals(targetConfig)
     )
       throw new Error("Source or target identity changed");
     for (const file of files) {
@@ -70,7 +75,10 @@ unchanged();
 // killing an in-flight deployment or changing its arguments.
 function pnpm(args) {
   return new Promise((resolve, reject) => {
-    const child = spawn("pnpm", args, { stdio: "inherit" });
+    const child = spawn("pnpm", args, {
+      stdio: "inherit",
+      env: { ...process.env, SHOWCASE_BUILD_SHA: sha },
+    });
     child.once("error", reject);
     child.once("close", (code, signal) => {
       if (code === 0) resolve();
@@ -110,18 +118,7 @@ try {
   await release.stage("Worker dry run", () => pnpm(["build:worker"]));
   await release.stage("reviewed source preflight", () => unchanged());
   await release.stage("Worker upload", () =>
-    pnpm([
-      "wrangler",
-      "deploy",
-      "--config",
-      "wrangler.jsonc",
-      "--env=",
-      "--define",
-      "BUILD_SHA:" + JSON.stringify(sha),
-      "--define",
-      "MANIFEST:" +
-        JSON.stringify(JSON.parse(readFileSync("app.manifest.json", "utf8"))),
-    ]),
+    pnpm(["exec", "cf", "deploy", "--mode", "production"]),
   );
   let verified = false;
   await release.stage("exact live identity", async () => {

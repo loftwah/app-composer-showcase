@@ -31,6 +31,8 @@ const files = [
   "tsconfig.json",
   "tsconfig.publisher.json",
   "tsconfig.browser.json",
+  "cloudflare.config.ts",
+  "wrangler.config.ts",
   "package.json",
 ];
 let failed = false;

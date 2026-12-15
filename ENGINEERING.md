@@ -1,6 +1,6 @@
 # Develop Linkarooie
 
-Use Node 22, pnpm 12.8.1 and the committed lockfile (`pnpm install --frozen-lockfile`). TypeScript 6.0.3, Wrangler 4.143.1 and Prettier 3.9.10 are pinned. No Bun or GitHub Actions are required.
+Use Node 26.13.1, pnpm 12.21.0 and the committed lockfile (`pnpm install --frozen-lockfile`). TypeScript 6.0.3, cf 1.1.0, its Wrangler 4.164.0 bundler and Prettier 3.10.1 are pinned. No Bun or GitHub Actions are required.
 
 | Command | Purpose |
 | --- | --- |
@@ -10,7 +10,7 @@ Use Node 22, pnpm 12.8.1 and the committed lockfile (`pnpm install --frozen-lock
 | `pnpm lint` | TypeScript unused-local/parameter checks; this scoped semantic lint is not an ESLint claim. |
 | `pnpm format:check` / `pnpm format` | Check or format the explicit maintained-source/gate list in `scripts/format-source.mjs`. |
 | `pnpm test` | Behavior, guarded edit/recovery, provider revocation and sharing regressions with fictional fixtures. |
-| `pnpm build` | Type/parity gate and a credential-free Wrangler dry run with exact identity defines. |
+| `pnpm build` | Type/parity gate and a production-mode cf build and deployment dry run with exact identity defines. |
 | `pnpm check` | Types, generated parity, semantic lint, formatting and tests. |
 | `pnpm run deploy` | Exact clean pushed main, full check/build, source recheck, upload and live source/sharing verification. |
 
@@ -20,7 +20,7 @@ Use Node 22, pnpm 12.8.1 and the committed lockfile (`pnpm install --frozen-lock
 
 The Worker program uses Workers globals and the browser program uses DOM globals, without combining their incompatible environments. Existing Worker SQL row/configuration `any` shapes remain a documented legacy boundary; this slice does not claim to validate every database result at runtime. New maintained browser/publisher modules use strict checking. The small pre-paint theme bootstrap remains a nonce-bearing server-rendered literal. DOM contracts are app-owned markup, with field helpers enforcing expected native control types. Response data enters through unknown/record checks before use; existing guarded revisions and conflict recovery remain in place. Shared launcher/sharing/performance code and the licensed web-vitals bundle retain their explicit upstream maintenance/provenance boundary. Each app commits and releases its own assets; no Composer runtime dependency or automatic update is added.
 
-The deployment script captures the reviewed SHA/config/source before checking and building, then rechecks main/HEAD/origin-main, clean status, config and all tracked file bytes/types immediately before upload, including assume-unchanged/skip-worktree edits. It explicitly selects root `wrangler.jsonc` and the default environment. Local browser and build evidence does not establish production, physical-device or platform-unfurl acceptance.
+The deployment script captures the reviewed SHA/config/source before checking and building, then rechecks main/HEAD/origin-main, clean status, config and all tracked file bytes/types immediately before upload, including assume-unchanged/skip-worktree edits. It uses `cloudflare.config.ts` in production mode. The Wrangler bundler reads `wrangler.config.ts` for public assets, the captured SHA and the app manifest. Local browser and build evidence does not establish production, physical-device or platform-unfurl acceptance.
 
 Linkarooie owns its D1 profile configuration, authored cards, independent card presentation, tags and achievements. It consumes Guestbook's contract-1 `/api/items` and `/api/items/:id` through its reviewed provider binding/origin. Guestbook owns contribution records, private media and approval/revocation: featuring a moment here never grants permission to upload, approve or retain a private source item. Each public request rechecks linked items; unavailable/private items stay hidden. No resource identifiers, binding targets, provider schemas or Composer source pins change in this source-maintenance slice.
 
@@ -59,3 +59,10 @@ The command installs no scheduler and performs no deployments.
 The local copy of [the portfolio timing contract](https://github.com/loftwah/app-composer/issues/624)
 follows Carry / forward’s in-progress reporting. Run
 `node --test tests/release-timing.test.mjs` for the fake-clock and failure cases.
+
+
+## Local database and release
+
+Run `pnpm db:local` to apply the four forward SQL files under `migrations/` to local simulation. This script always passes `--local`. cf selects D1 by database ID and otherwise defaults to remote. Forks must replace the ID in both the script and `cloudflare.config.ts` before use. Existing Wrangler local data stays under `.wrangler/`. The new local state starts separately under `.cloudflare/state/`. Never copy production records to a fixture.
+
+Run `pnpm generate-types` to check both configs and local generated declarations. Only `pnpm run deploy` runs the guarded release. No D1 migration or secret write runs during release. Roll back code by reverting the change on main and releasing that revision. Keep the schema and creator data intact.

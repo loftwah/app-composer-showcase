@@ -47,7 +47,7 @@ function releaseFixture(action, initialAction = "") {
       join(workspace, "lib", "release-timing.mjs"),
     );
     writeFileSync(
-      join(workspace, "wrangler.jsonc"),
+      join(workspace, "cloudflare.config.ts"),
       '{"name":"fictional-state","main":"worker.ts","assets":{"directory":"public"}}',
     );
     writeFileSync(
@@ -81,7 +81,7 @@ if(process.argv[2]==='check') { console.log('fixture:check'); process.exit(0); }
 if(process.argv[2]==='build:worker') {
   console.log('fixture:build');
   if(action==='source') appendFileSync('worker.ts','// Changed during build.\\n');
-  if(action==='hidden-target') { git(['update-index','--assume-unchanged','wrangler.jsonc']); appendFileSync('wrangler.jsonc',' '); }
+  if(action==='hidden-target') { git(['update-index','--assume-unchanged','cloudflare.config.ts']); appendFileSync('cloudflare.config.ts',' '); }
   if(action==='hidden-asset') { git(['update-index','--assume-unchanged','public/example.json']); appendFileSync('public/example.json',' '); }
   if(action==='skip-asset') { git(['update-index','--skip-worktree','public/example.json']); appendFileSync('public/example.json',' '); }
   if(action==='head') git(['reset','--hard',process.env.RELEASE_FIXTURE_BASE]);
@@ -90,7 +90,7 @@ if(process.argv[2]==='build:worker') {
   if(action==='advance') { git(['commit','--allow-empty','-m','Unreviewed movement']); const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(); git(['update-ref','refs/remotes/origin/main',sha]); }
   process.exit(0);
 }
-writeFileSync(process.env.RELEASE_FIXTURE_MARKER,JSON.stringify(process.argv.slice(2)));
+writeFileSync(process.env.RELEASE_FIXTURE_MARKER,JSON.stringify([...process.argv.slice(2),process.env.SHOWCASE_BUILD_SHA]));
 console.error('FICTIONAL_UPLOAD_BOUNDARY');
 process.exit(19);
 `,
@@ -161,14 +161,11 @@ test("unchanged reviewed source reaches only the fictional upload boundary with 
   assert.match(result.stdout, /fixture:check\nfixture:build/);
   assert.match(result.stderr, /FICTIONAL_UPLOAD_BOUNDARY/);
   assert.deepEqual(result.uploaded, [
-    "wrangler",
+    "exec",
+    "cf",
     "deploy",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
-    "--define",
-    "BUILD_SHA:" + JSON.stringify(result.sha),
-    "--define",
-    'MANIFEST:{"id":"fictional-showcase","contract":1}',
+    "--mode",
+    "production",
+    result.sha,
   ]);
 });

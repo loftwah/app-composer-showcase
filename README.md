@@ -4,7 +4,7 @@ Linkarooie publishes a small creator profile and curated collection: write links
 
 [Development commands and checked source ownership](ENGINEERING.md).
 
-`pnpm install --frozen-lockfile; pnpm check; pnpm dev`. Deployment: provision isolated D1, apply the forward migrations in `migrations/` in order, set `OWNER_API_TOKEN` with Wrangler secret input, then `pnpm deploy`. No GitHub Actions. Secrets never belong in source.
+`pnpm install --frozen-lockfile; pnpm check; pnpm db:local; pnpm dev`. Deployment: provision isolated D1, apply the forward migrations in `migrations/` in order, set `OWNER_API_TOKEN` using the selected Worker’s secret input, then `pnpm run deploy`. No GitHub Actions. Secrets never belong in source.
 
 Versioned app contract: `app.manifest.json`. Linkarooie **consumes** Guestbook’s contract-1 `/api/items` and `/api/items/:id` provider API. It checks current public approval each time a linked moment is resolved. Here / there owns the media and moderation; this repository owns the curated cards and profile, and grants no provider moderation rights. A downloaded public copy cannot be recalled.
 

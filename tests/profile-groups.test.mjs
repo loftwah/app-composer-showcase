@@ -152,6 +152,15 @@ test("actual gallery filter counts unique cards across featured and category vie
   assert.equal(profile.items[0].hidden, false);
   assert.equal(profile.items[1].hidden, false);
   assert.equal(profile.items[2].hidden, true);
+  const categories=mountGallery([
+    { textContent:"Café Radio",dataset:{galleryId:"1",group:"Music"} },
+    { textContent:"Café Radio",dataset:{galleryId:"1",group:"Music"} },
+    { textContent:"Café Recorder",dataset:{galleryId:"2",group:"Projects"} },
+  ]);
+  categories.search.value="cafe   MUSIC";
+  categories.handlers.input();
+  assert.equal(categories.status.textContent,"1 of 2 items shown");
+  assert.deepEqual(categories.items.map(item=>item.hidden), [false,false,true]);
   profile.search.value = "no match";
   profile.handlers.input();
   assert.equal(profile.status.textContent, "0 of 2 items shown");

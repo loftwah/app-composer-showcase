@@ -53,11 +53,21 @@ if (gallerySearch) {
     const items = [
         ...document.querySelectorAll("[data-gallery-item]"),
     ], unique = new Set(items.map((item) => item.dataset.galleryId ?? item)), type = document.querySelector("#gallery-type"), status = document.querySelector("#gallery-count"), empty = document.querySelector("#gallery-empty");
+    // Search displayed content only. The same public category travels with a
+    // pinned link in both placements. Nothing is sent or added to the URL.
+    const fold = (text) => text
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/(\p{Script=Latin})\p{M}+/gu, "$1");
+    const index = items.map((item) => ({
+        item,
+        text: fold((item.dataset.group ?? "") + " " + (item.textContent ?? "")),
+    }));
     function filterGallery() {
-        const query = gallerySearch.value.trim().toLowerCase(), kind = type?.value || "";
+        const query = fold(gallerySearch.value.trim()), terms = query.split(/\s+/), kind = type?.value || "";
         const shown = new Set();
-        for (const item of items) {
-            item.hidden = !((item.textContent ?? "").toLowerCase().includes(query) &&
+        for (const { item, text } of index) {
+            item.hidden = !(terms.every((term) => text.includes(term)) &&
                 (!kind || item.dataset.kind === kind));
             if (!item.hidden)
                 shown.add(item.dataset.galleryId ?? item);
@@ -70,6 +80,13 @@ if (gallerySearch) {
                 : "";
         empty.hidden = items.length === 0 || count !== 0;
     }
+    document.querySelector("#gallery-clear")?.addEventListener("click", () => {
+        gallerySearch.value = "";
+        if (type)
+            type.value = "";
+        gallerySearch.dispatchEvent(new Event("input", { bubbles: true }));
+        gallerySearch.focus();
+    });
     gallerySearch.addEventListener("input", filterGallery);
     type?.addEventListener("change", filterGallery);
     filterGallery();

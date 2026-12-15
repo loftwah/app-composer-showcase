@@ -16,13 +16,16 @@
     "format": "node scripts/format-source.mjs --write",
     "build": "pnpm check:types && pnpm build:worker",
     "build:worker": "node scripts/run-worker.mjs build",
-    "release:watchdog": "node scripts/release-watchdog.mjs --repo loftwah/app-composer-showcase --check-stuck --retry-pending"
+    "release:watchdog": "node scripts/release-watchdog.mjs --repo loftwah/app-composer-showcase --check-stuck --retry-pending",
+    "generate-types": "cf workers types --mode production && tsc --ignoreConfig --noEmit --skipLibCheck --strict --module nodenext --target es2024 --resolveJsonModule cloudflare.config.ts wrangler.config.ts .cloudflare/types/index.d.ts",
+    "db:local": "cf d1 migrations apply c366203f-d880-4afc-a78e-d3e607146469 --dir migrations --local"
   },
   "devDependencies": {
-    "wrangler": "4.162.0",
+    "@cloudflare/workers-types": "5.20261117.1",
+    "cf": "1.1.0",
+    "prettier": "3.10.1",
     "typescript": "6.0.3",
-    "@cloudflare/workers-types": "5.20261115.1",
-    "prettier": "3.10.1"
+    "wrangler": "4.164.0"
   },
   "packageManager": "pnpm@12.21.0",
   "engines": {
