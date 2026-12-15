@@ -13,3 +13,11 @@ const pngHTML=html.replaceAll(path,generated.image.path).replace('content="image
 const serve=(markup=pngHTML,type='image/png',data=png)=>{let requests=0;return async()=>new Response(++requests===1?markup:data,{headers:{'Content-Type':requests===1?'text/html':type}});};
 test('correctly declared renderer PNG and existing manual image without declarations remain supported',async()=>{assert.equal((await verifySharing(origin,serve())).format,'image/png');const manual=pngHTML.replace(/<meta name="og:image:(?:type|width|height)"[^>]+>/g,'');assert.equal((await verifySharing(origin,serve(manual))).declared,false);});
 test('a declared format must match both HTTP response and actual bytes; dimensions must match actual image',async()=>{await assert.rejects(verifySharing(origin,serve(pngHTML.replace('content="image/png"','content="image/jpeg"'))),/Declared image type/);await assert.rejects(verifySharing(origin,serve(pngHTML,'image/jpeg')),/bytes disagree/);await assert.rejects(verifySharing(origin,serve(pngHTML.replace('content="1200"','content="1201"'))));await assert.rejects(verifySharing(origin,serve(pngHTML.replace('content="630"','content="631"'))));});
+
+test('repair a stale card title without losing the verified image', () => {
+  const stale = html.replace('name="og:title" content="Fixture"', 'name="og:title" content="Old title"');
+  assert.throws(() => sharingMetadata(stale), /Title differs: og:title/);
+  const repaired = sharingMetadata(stale.replace('content="Old title"', 'content="Fixture"'));
+  assert.equal(repaired.title, 'Fixture');
+  assert.equal(repaired.image, origin + path);
+});

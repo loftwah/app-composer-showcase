@@ -66,3 +66,7 @@ follows Carry / forward’s in-progress reporting. Run
 Run `pnpm db:local` to apply the four forward SQL files under `migrations/` to local simulation. This script always passes `--local`. cf selects D1 by database ID and otherwise defaults to remote. Forks must replace the ID in both the script and `cloudflare.config.ts` before use. Existing Wrangler local data stays under `.wrangler/`. The new local state starts separately under `.cloudflare/state/`. Never copy production records to a fixture.
 
 Run `pnpm generate-types` to check both configs and local generated declarations. Only `pnpm run deploy` runs the guarded release. No D1 migration or secret write runs during release. Roll back code by reverting the change on main and releasing that revision. Keep the schema and creator data intact.
+
+## Check a profile edit
+
+Run `node --experimental-strip-types --test tests/profile.test.mjs tests/sharing-release.test.mjs tests/scoped-sources.test.mjs` to check a link edit, a sharing card or a featured Guestbook photo with fictional data. The checks cover stale edits, mismatched titles and removal of a photo when its source stops sharing it. Keep the full release checks before publishing.
