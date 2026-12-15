@@ -41,6 +41,11 @@ test("featured games also appear in Games with their existing IDs and destinatio
   assert(games);
   assert(featured);
   assert.match(games, />3 links</);
+  assert.match(html, /id="profile-sections" tabindex="-1"/);
+  assert.equal(html.match(/href="#profile-sections"/g)?.length, 3);
+  assert.equal(html.match(/class="creator-section-copy"/g)?.length, 3);
+  assert.match(games, /aria-label="Copy link to Games section"/);
+  assert.match(featured, /aria-label="Copy link to Featured section"/);
   for (const card of cards.slice(0, 3))
     for (const section of [games, featured]) {
       assert(section.includes('data-gallery-id="' + card.id + '"'));
@@ -85,6 +90,7 @@ test("a profile without something to find offers no search, filter or dead jump 
   const none = html([]);
   assert.doesNotMatch(none, /class="creator-jump"/);
   assert.doesNotMatch(none, /id="gallery-search"/);
+  assert.doesNotMatch(none, /profile-sections|creator-section-copy/);
   assert.match(none, /No links published yet/);
 });
 
@@ -202,4 +208,40 @@ test("actual gallery filter counts unique cards across featured and category vie
   collection.search.value = "game";
   collection.handlers.input();
   assert.equal(collection.status.textContent, "2 of 3 items shown");
+});
+
+test("section links keep the published member path and discard the query and old fragment", async () => {
+  const copied = [];
+  const button = (id) => ({
+    hidden: true,
+    hasAttribute: () => false,
+    setAttribute() {},
+    removeAttribute() {},
+    addEventListener(type, listener) { this[type] = listener; },
+    closest: () => ({
+      closest: () => ({ id }),
+      querySelector: (selector) => selector === ".creator-section-status" ? {} : null,
+    }),
+  });
+  const buttons = [button("featured"), button("links-games")];
+  const run = (url) => runInNewContext(
+    readFileSync(new URL("../public/brand/creator-profile.js", import.meta.url), "utf8"),
+    {
+      URL,
+      window: { setTimeout() {}, clearTimeout() {} },
+      navigator: { clipboard: { writeText: async (href) => copied.push(href) } },
+      document: {
+        querySelector: (selector) => selector.includes("[data-share-fallback]") ? { getAttribute: () => url } : null,
+        querySelectorAll: (selector) => selector === ".creator-section-copy" ? buttons : [],
+      },
+    },
+  );
+  for (const invalid of ["", "invalid", "https://user:secret@example.test/", "http://example.test/"]) {
+    run(invalid);
+    assert(buttons.every((item) => item.hidden));
+  }
+  const published = "https://example.test/showcase/m/fictional";
+  run(published + "?private=omit#old");
+  for (const item of buttons) await item.click();
+  assert.deepEqual(copied, [published + "#featured", published + "#links-games"]);
 });
