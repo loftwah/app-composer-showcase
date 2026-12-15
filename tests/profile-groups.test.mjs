@@ -89,6 +89,7 @@ test("a profile without something to find offers no search, filter or dead jump 
 
 test("actual gallery filter counts unique cards across featured and category views and handles no-match recovery", () => {
   const mountGallery = (items) => {
+    for (const item of items) item.querySelector ??= () => null;
     const handlers = {};
     const search = {
       value: "",
@@ -152,6 +153,28 @@ test("actual gallery filter counts unique cards across featured and category vie
   assert.equal(profile.items[0].hidden, false);
   assert.equal(profile.items[1].hidden, false);
   assert.equal(profile.items[2].hidden, true);
+  let focussed = false;
+  const ranked = mountGallery([{
+    textContent: "Fictional RadioDJ setexample.test01",
+    dataset: { galleryId: "track", group: "Music" },
+    querySelector(selector) {
+      if (selector === ".creator-link-copy")
+        return { children: ["Fictional Radio", "DJ set", "example.test"].map(textContent => ({textContent})) };
+      return { focus() { focussed=true; }, scrollIntoView() {} };
+    },
+  }]);
+  for (const query of ["01", "radiodj", "setexample"]) {
+    ranked.search.value = query;
+    ranked.handlers.input();
+    assert.equal(ranked.empty.hidden, false);
+  }
+  ranked.search.value = "radio dj";
+  ranked.handlers.input();
+  assert.equal(ranked.empty.hidden, true);
+  ranked.handlers.keydown({key:"Enter", isComposing:true});
+  assert.equal(focussed,false);
+  ranked.handlers.keydown({key:"Enter", preventDefault() {}});
+  assert.equal(focussed,true);
   const categories=mountGallery([
     { textContent:"Café Radio",dataset:{galleryId:"1",group:"Music"} },
     { textContent:"Café Radio",dataset:{galleryId:"1",group:"Music"} },

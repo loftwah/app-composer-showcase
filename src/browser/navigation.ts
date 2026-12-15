@@ -67,10 +67,18 @@ if (gallerySearch) {
       .toLowerCase()
       .normalize("NFD")
       .replace(/(\p{Script=Latin})\p{M}+/gu, "$1");
-  const index = items.map((item) => ({
-    item,
-    text: fold((item.dataset.group ?? "") + " " + (item.textContent ?? "")),
-  }));
+  const index = items.map((item) => {
+    // Separate each line of a profile card. A featured rank isn't part of the
+    // title, site or description and must not change its search results.
+    const copy = item.querySelector(".creator-link-copy");
+    const words = copy
+      ? Array.from(copy.children, (child) => child.textContent).join(" ")
+      : item.textContent;
+    return {
+      item,
+      text: fold((item.dataset.group ?? "") + " " + (words ?? "")),
+    };
+  });
   function filterGallery() {
     const query = fold(gallerySearch.value.trim()),
       terms = query.split(/\s+/),
@@ -98,6 +106,21 @@ if (gallerySearch) {
     gallerySearch.focus();
   });
   gallerySearch.addEventListener("input", filterGallery);
+  gallerySearch.addEventListener("keydown", (event) => {
+    if (
+      event.key !== "Enter" ||
+      event.isComposing ||
+      !gallerySearch.value.trim()
+    )
+      return;
+    const first = items
+      .find((item) => !item.hidden)
+      ?.querySelector<HTMLAnchorElement>("a.creator-link");
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+    first.scrollIntoView({ block: "center" });
+  });
   type?.addEventListener("change", filterGallery);
   filterGallery();
 }
