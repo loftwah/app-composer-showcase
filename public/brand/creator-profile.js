@@ -12,6 +12,11 @@ if (search) {
                 ...section.querySelectorAll("[data-gallery-item]"),
             ].filter((item) => !item.hidden).length;
             section.hidden = visible === 0;
+            const count = section.querySelector(".creator-section-title > span");
+            if (count) {
+                const noun = section.id === "featured" ? "pick" : "link";
+                count.textContent = `${visible} ${noun}${visible === 1 ? "" : "s"}`;
+            }
             const jump = document.querySelector('.creator-jump a[href="#' + section.id + '"]');
             if (jump)
                 jump.hidden = section.hidden;

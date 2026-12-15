@@ -471,13 +471,18 @@ const app = {
         );
       }
       if (path === "/") {
-        const { results } = await env.DB.prepare(
-          "SELECT * FROM cards WHERE status='published' ORDER BY position,id LIMIT 64",
-        ).all();
-        const resolved = decorateCards((await Promise.all(results.map((c) => resolve(env,c).catch(()=>null)))).filter(card=>card!==null),await styles(env));
-        const achievementSection=await readAchievements(env.DB).then(saved=>publicAchievements(saved.collection)).catch(()=>'');
-        const tagSection=await readTags(env.DB).then(saved=>publicTags(saved.collection,base)).catch(()=>'');
-        const usageSetting=await readUsageSettings(env.DB).catch(()=>null);
+        // Resolve live provider cards as soon as the list arrives. Independent
+        // profile reads need not wait for the provider or for one another.
+        const [cards, cardStyles, achievementSection, tagSection, usageSetting, savedInvitation] = await Promise.all([
+          env.DB.prepare("SELECT * FROM cards WHERE status='published' ORDER BY position,id LIMIT 64")
+            .all().then(({results}) => Promise.all(results.map(c => resolve(env,c).catch(()=>null)))),
+          styles(env),
+          readAchievements(env.DB).then(saved=>publicAchievements(saved.collection)).catch(()=>''),
+          readTags(env.DB).then(saved=>publicTags(saved.collection,base)).catch(()=>''),
+          readUsageSettings(env.DB).catch(()=>null),
+          providerOrigin ? contribution(env) : null,
+        ]);
+        const resolved = decorateCards(cards.filter(card=>card!==null),cardStyles);
         const usageOn=usageSetting?.enabled===true;
         const usageProof=usageOn&&usageSetting?.publicBlock?await publicUsageProof(env.DB).catch(()=>null):null;
         const usageBlock=usageProof?usageProofSection(usageProof):'';
@@ -485,7 +490,6 @@ const app = {
         const usageCard=(c:any)=>usageOn?` data-usage-card="${escape(c.id)}"`:'';
         const profileLinks=profileFields.filter(field=>field.key!=='handle'&&!field.image&&config[field.key]).map(field=>`<a href="${escape(config[field.key])}" rel="me noopener noreferrer">${field.label}${icon('arrow')}</a>`).join('');
         const profileIdentity=config.handle?`<p class="profile-handle">@${escape(config.handle)}</p>`:'';
-        const savedInvitation=providerOrigin ? await contribution(env) : null;
         const contributionHTML=contributionSection(savedInvitation?.invitation ?? null,value=>invitationHref(env,value,base));
         const share=`<div class="profile-share"><button type="button" class="secondary" data-share-profile hidden>Share profile</button><button type="button" class="secondary" data-copy-profile hidden>Copy profile link</button><p role="status" aria-live="polite" data-share-status></p><label data-share-fallback hidden>Published profile URL<input readonly value="${escape(new URL(env.PUBLIC_ORIGIN).origin+base+'/')}"></label></div><script type="module" src="${base}/brand/profile-share.js"></script>`;
         const href=(c:any)=>cardDestination(c,base,env.PROVIDER_MOUNT ?? "/guestbook");

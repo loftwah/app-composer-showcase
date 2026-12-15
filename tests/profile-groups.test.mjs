@@ -36,6 +36,8 @@ test("featured games also appear in Games with their existing IDs and destinatio
   const featured = html.match(
     /<section[^>]*id="featured"[\s\S]*?<\/section>/,
   )?.[0];
+  assert(html.indexOf('id="gallery-search"') >= 0);
+  assert(html.indexOf('id="gallery-search"') < html.indexOf('id="featured"'));
   assert(games);
   assert(featured);
   assert.match(games, />3 links</);

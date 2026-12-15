@@ -140,6 +140,20 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
     .creator-hero .creator-identity { padding: 0 4px; }
     .creator-hero .creator-handle { color: var(--highlight); }
     .creator-hero .profile-social { row-gap: 4px; }
+    .creator-browse .creator-search { display: block; margin: 0; padding: 0; background: none; }
+    .creator-browse .collection-find { width: 100%; gap: 8px; }
+    .creator-browse .collection-find label { flex: 1 1 130px; width: auto; }
+    .creator-browse input[type=search] { margin: 0; width: 100%; min-height: 46px; font-size: 16px; }
+    .creator-browse input[type=search]:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+    .creator-browse .creator-search p { margin: 8px 0 0; }
+    .creator-browse .creator-search p:empty { margin: 0; }
+    .creator-section .creator-featured article:first-child .creator-pick {
+      background: linear-gradient(110deg, color-mix(in srgb, var(--highlight) 15%, var(--panel)), var(--panel));
+    }
+    .creator-section .creator-featured article:first-child .creator-pick:is(:hover,:focus-visible) {
+      background: color-mix(in srgb, var(--highlight) 20%, var(--panel));
+    }
+    @media (max-width:1059px) { .creator-browse { margin-top: 18px; } }
     .creator-jump { padding: 12px 0 22px; gap: 4px 18px; }
     .creator-jump a { background: none; padding: 8px 0; font-weight: 650; }
     .creator-jump a:is(:hover,:focus-visible) { color: var(--highlight); text-decoration: underline; text-underline-offset: .35em; }
@@ -154,14 +168,14 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
     @media (min-width: 1060px) {
       main:has(.creator-hero) { display: grid; grid-template-columns: minmax(0,32%) minmax(0,1fr); column-gap: clamp(32px,4vw,64px); align-items: start; padding-top: 36px; }
       main:has(.creator-hero) > :not(.creator-hero) { grid-column: 1 / -1; min-width: 0; }
-      main:has(.creator-hero) > :is(.creator-jump, #featured) { grid-column: 2; }
+      main:has(.creator-hero) > :is(.creator-browse, #featured) { grid-column: 2; }
       main:has(.creator-hero) > .creator-contribution { margin-top: 36px; }
       main .creator-hero:has(.creator-banner), main .creator-hero { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
       main .creator-hero .creator-banner { aspect-ratio: 1.55; min-height: 0; height: auto; }
       main .creator-hero .creator-identity { grid-template-columns: 60px minmax(0,1fr); gap: 16px; }
       main .creator-hero .creator-avatar { width: 60px; height: 60px; }
       main .creator-hero .creator-heading h1 { font-size: clamp(32px,3vw,44px); overflow-wrap: anywhere; }
-      main .creator-jump { padding-top: 0; }
+      main .creator-jump { padding-top: 10px; }
     }
     @media (max-width: 919px) {
       .creator-hero .creator-banner { aspect-ratio: 2.6; }
