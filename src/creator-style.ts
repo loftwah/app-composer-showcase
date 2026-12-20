@@ -204,13 +204,14 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
 .creator-section .creator-address{position:absolute;bottom:4px;left:4px;right:56px;font-size:14px;background:var(--panel);border-radius:6px;padding:4px;overflow-wrap:anywhere}
 .creator-section .creator-address input{display:block;min-width:0;width:100%;font-size:16px}
 #profile-sections{scroll-margin-top:24px}
-.creator-section-title{position:relative;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.creator-section-title{position:relative;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:0;margin-bottom:6px}
 .creator-section-tools{display:flex;margin-left:auto;gap:4px}
 .creator-section-tools :is(button,a){display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;gap:8px;padding:0 8px;background:none;color:var(--accent);border:0;border-radius:6px;font:inherit;font-size:14px;cursor:pointer}
 .creator-section-tools :is(button,a):is(:hover,:focus-visible){background:var(--field);outline:2px solid var(--accent)}
 .creator-section-tools svg{width:20px;height:20px}
 .creator-section-tools a svg{transform:rotate(-45deg)}
-.creator-section-status{position:absolute;top:calc(100% - 10px);right:0;font-size:14px;line-height:18px;color:var(--accent)}
+/* Reserve a line below the focus ring so a copy never shifts the links. */
+.creator-section-status{flex-basis:100%;min-height:18px;text-align:right;font-size:14px;line-height:18px;color:var(--accent)}
 .creator-section-title .creator-address{position:static;flex-basis:100%;min-width:0}
 @media(max-width:600px){.creator-section-copy span{display:none}.creator-section-title{column-gap:8px}}
 @media(max-width:360px){.creator-section-title h2{font-size:19px;gap:4px}.creator-section-title{column-gap:5px}}
