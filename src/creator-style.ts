@@ -39,6 +39,8 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
 }
 @media(prefers-reduced-motion:reduce){.creator-link,.creator-link-end svg{transition:none}}
 
+main:has(> #manual) > h1 { overflow-wrap: anywhere; }
+@media (max-width: 380px) { main:has(> #manual) > h1 { font-size: 1.875rem; } }
 .collection-material{background:var(--surface);border:1px solid var(--control);border-radius:14px;padding:12px 16px}
 .collection-find{display:flex;align-items:end;gap:8px 16px;flex-wrap:wrap}
 .collection-find>label{flex:1 1 210px;min-width:0}

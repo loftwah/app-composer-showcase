@@ -29,3 +29,8 @@ test("Solid keeps profile geometry and changes only material", () => {
   assert.match(creatorStyle, /:root\[data-collection-solid\] \.collection-material \{ background: var\(--surface\)/);
   assert.match(creatorStyle, /\.creator-jump a \{ min-height: 44px;/);
 });
+
+test("independent studio heading can wrap at doubled phone text", () => {
+  assert.match(creatorStyle, /main:has\(> #manual\) > h1 \{ overflow-wrap: anywhere;/);
+  assert.match(creatorStyle, /@media \(max-width: 380px\) \{ main:has\(> #manual\) > h1 \{ font-size: 1\.875rem;/);
+});
