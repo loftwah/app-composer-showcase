@@ -23,3 +23,9 @@ test("keyboard focus never changes gallery display or dimensions", () => {
   assert.match(style, /\.compact-link:hover \.compact-title\{color:var\(--accent\)\}/);
   assert.match(style, /\.compact-link:hover \.link-direction svg\{transform:translateX\(3px\)\}/);
 });
+
+test("Solid keeps profile geometry and changes only material", () => {
+  assert.doesNotMatch(creatorStyle, /:root:not\(\[data-collection-solid\]\)\s*(?:\{|\.creator-(?:hero|jump|browse))/);
+  assert.match(creatorStyle, /:root\[data-collection-solid\] \.collection-material \{ background: var\(--surface\)/);
+  assert.match(creatorStyle, /\.creator-jump a \{ min-height: 44px;/);
+});

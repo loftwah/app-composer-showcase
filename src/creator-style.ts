@@ -62,39 +62,40 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
   .card-actions>[aria-disabled=true]{opacity:1;color:GrayText}
   .card-draft-preview:focus{outline-color:Highlight}
 }
-/* The refraction lives in the interface, outside the artwork and export surfaces. */
+/* Solid only changes materials. Keep artwork, links and the toggle in place. */
+:root[data-collection-solid] .collection-material { background: var(--surface); }
 
 @media screen {
   main:has(.creator-hero) { padding-top: 18px; }
-  :root:not([data-collection-solid]) .creator-hero { border-radius: 30px; padding: 12px; }
-  :root:not([data-collection-solid]) .creator-hero .creator-identity { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 12px 20px; max-width: none; align-items: center; padding: 18px; }
-  :root:not([data-collection-solid]) .creator-hero .creator-avatar { width: 88px; height: 88px; margin: 0; }
-  :root:not([data-collection-solid]) .creator-hero .creator-heading { grid-column: 2; grid-row: 1; }
-  :root:not([data-collection-solid]) .creator-hero .creator-heading h1 { font-size: clamp(34px, 5.2vw, 66px); }
-  :root:not([data-collection-solid]) .creator-hero :is(.creator-bio,.profile-social,.profile-share) { grid-column: 1/-1; margin: 0; }
-  :root:not([data-collection-solid]) .creator-hero .creator-bio { font-size: 17px; line-height: 1.45; }
-  :root:not([data-collection-solid]) .creator-hero .profile-social { gap: 0 18px; }
-  :root:not([data-collection-solid]) .creator-identity:not(:has(.creator-avatar)) .creator-heading { grid-column: 1/-1; }
-  :root:not([data-collection-solid]) .creator-jump { gap: 8px; padding: 18px 0; }
-  :root:not([data-collection-solid]) .creator-jump a { padding: 6px 14px; font-size: 14px; color: var(--fg); background-color: var(--surface); }
-  :root:not([data-collection-solid]) .creator-jump a:hover { color: var(--accent); }
+  :root[data-theme] .creator-hero { border-radius: 30px; padding: 12px; }
+  :root[data-theme] .creator-hero .creator-identity { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 12px 20px; max-width: none; align-items: center; padding: 18px; }
+  :root[data-theme] .creator-hero .creator-avatar { width: 88px; height: 88px; margin: 0; }
+  :root[data-theme] .creator-hero .creator-heading { grid-column: 2; grid-row: 1; }
+  :root[data-theme] .creator-hero .creator-heading h1 { font-size: clamp(34px, 5.2vw, 66px); }
+  :root[data-theme] .creator-hero :is(.creator-bio,.profile-social,.profile-share) { grid-column: 1/-1; margin: 0; }
+  :root[data-theme] .creator-hero .creator-bio { font-size: 17px; line-height: 1.45; }
+  :root[data-theme] .creator-hero .profile-social { gap: 0 18px; }
+  :root[data-theme] .creator-identity:not(:has(.creator-avatar)) .creator-heading { grid-column: 1/-1; }
+  :root[data-theme] .creator-jump { gap: 8px; padding: 18px 0; }
+  :root[data-theme] .creator-jump a { padding: 6px 14px; font-size: 14px; color: var(--fg); background-color: var(--surface); }
+  :root[data-theme] .creator-jump a:hover { color: var(--accent); }
   .creator-section:has(.creator-featured) { margin-top: 0; }
   @media (min-width: 920px) {
-    :root:not([data-collection-solid]) .creator-hero:has(.creator-banner) { display: grid; grid-template-columns: 46% minmax(0,1fr); gap: 18px; }
-    :root:not([data-collection-solid]) .creator-hero .creator-banner { align-self: stretch; height: 100%; object-position: 54% center; min-height: 290px; }
-    :root:not([data-collection-solid]) .creator-hero .creator-identity { align-content: center; }
+    :root[data-theme] .creator-hero:has(.creator-banner) { display: grid; grid-template-columns: 46% minmax(0,1fr); gap: 18px; }
+    :root[data-theme] .creator-hero .creator-banner { align-self: stretch; height: 100%; object-position: 54% center; min-height: 290px; }
+    :root[data-theme] .creator-hero .creator-identity { align-content: center; }
   }
   @media (max-width: 919px) {
-    :root:not([data-collection-solid]) .creator-hero .creator-identity { grid-template-columns: 66px minmax(0,1fr); gap: 8px 15px; padding: 10px 4px 2px; }
-    :root:not([data-collection-solid]) .creator-hero .creator-avatar { width: 62px; height: 62px; margin: -28px 0 7px; }
-    :root:not([data-collection-solid]) .creator-hero .creator-identity--bare .creator-avatar { margin: 0; }
-    :root:not([data-collection-solid]) .creator-hero .creator-heading { gap: 3px 10px; }
-    :root:not([data-collection-solid]) .creator-hero .creator-heading h1 { font-size: clamp(27px,7vw,40px); }
-    :root:not([data-collection-solid]) .creator-hero .creator-bio { font-size: 15px; }
-    :root:not([data-collection-solid]) .creator-hero .profile-social { gap: 0 13px; }
-    :root:not([data-collection-solid]) .creator-hero .profile-social a { font-size: 13px; gap: 3px; }
-    :root:not([data-collection-solid]) .creator-jump { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px,1fr)); padding: 12px 0; }
-    :root:not([data-collection-solid]) .creator-jump a { justify-content: center; padding: 4px; font-size: 13px; overflow-wrap: anywhere; }
+    :root[data-theme] .creator-hero .creator-identity { grid-template-columns: 66px minmax(0,1fr); gap: 8px 15px; padding: 10px 4px 2px; }
+    :root[data-theme] .creator-hero .creator-avatar { width: 62px; height: 62px; margin: -28px 0 7px; }
+    :root[data-theme] .creator-hero .creator-identity--bare .creator-avatar { margin: 0; }
+    :root[data-theme] .creator-hero .creator-heading { gap: 3px 10px; }
+    :root[data-theme] .creator-hero .creator-heading h1 { font-size: clamp(27px,7vw,40px); }
+    :root[data-theme] .creator-hero .creator-bio { font-size: 15px; }
+    :root[data-theme] .creator-hero .profile-social { gap: 0 13px; }
+    :root[data-theme] .creator-hero .profile-social a { font-size: 13px; gap: 3px; }
+    :root[data-theme] .creator-jump { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px,1fr)); padding: 12px 0; }
+    :root[data-theme] .creator-jump a { justify-content: center; padding: 4px; font-size: 13px; overflow-wrap: anywhere; }
   }
   @media (prefers-reduced-motion:no-preference) and (hover:hover) {
     .creator-link { transition: translate .22s ease-out,box-shadow .22s ease-out; }
@@ -103,7 +104,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
 }
 
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
-  :root:not([data-collection-solid]) {
+  :root[data-theme] {
     --sky-base: #0d1116;
     --wash: #163535;
     --highlight: #beff59;
@@ -140,7 +141,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
     .creator-hero .creator-identity { padding: 0 4px; }
     .creator-hero .creator-handle { color: var(--highlight); }
     .creator-hero .profile-social { row-gap: 4px; }
-    .creator-browse .creator-search { display: block; margin: 0; padding: 0; background: none; }
+    .creator-browse .creator-search { display: block; margin: 0; padding: 8px; }
     .creator-browse .collection-find { width: 100%; gap: 8px; }
     .creator-browse .collection-find label { flex: 1 1 130px; width: auto; }
     .creator-browse input[type=search] { margin: 0; width: 100%; min-height: 46px; font-size: 16px; }
@@ -164,7 +165,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
     .creator-section .creator-featured { gap: 10px; }
     .creator-section .creator-pick { background: var(--panel); padding: 18px; border-radius: 14px; }
     .creator-section .creator-link:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--highlight) 13%, var(--panel)); translate: none; box-shadow: none; }
-    .creator-contribution, .creator-search { background: var(--panel); padding: clamp(16px,2vw,28px); border-radius: 14px; }
+    .creator-contribution { background: var(--panel); padding: clamp(16px,2vw,28px); border-radius: 14px; }
     @media (min-width: 1060px) {
       main:has(.creator-hero) { display: grid; grid-template-columns: minmax(0,32%) minmax(0,1fr); column-gap: clamp(32px,4vw,64px); align-items: start; padding-top: 36px; }
       main:has(.creator-hero) > :not(.creator-hero) { grid-column: 1 / -1; min-width: 0; }
@@ -181,7 +182,7 @@ header.creator-header nav{order:3;width:100%;gap:8px 20px}
       .creator-hero .creator-banner { aspect-ratio: 2.6; }
       .creator-hero .creator-identity { padding-top: 14px; }
       .creator-jump { display: flex; flex-wrap: wrap; gap: 6px; justify-content: start; padding-block: 18px; }
-      .creator-jump a { min-height: 38px; padding: 8px 12px; background: var(--panel); border-radius: 9px; }
+      .creator-jump a { min-height: 44px; padding: 8px 12px; background: var(--panel); border-radius: 9px; }
       .creator-section .creator-pick { padding: 14px; }
     }
   }
