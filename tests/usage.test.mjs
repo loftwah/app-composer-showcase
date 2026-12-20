@@ -264,7 +264,9 @@ test("reports include complete UTC days only and keep per-link totals to publish
   }
 });
 
-test("public proof is absent by default, exposes two totals only, and withdrawal hides it", async () => {
+test("public proof is absent by default, exposes two totals only, and withdrawal hides it", async (t) => {
+  // The actual page and public API both use a rolling 30-day window.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-11-16T12:00:00Z") });
   const { sqlite, db } = fixture();
   try {
     sqlite
