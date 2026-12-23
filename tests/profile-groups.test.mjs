@@ -95,7 +95,7 @@ test("a profile without something to find offers no search, filter or dead jump 
 });
 
 test("actual gallery filter counts unique cards across featured and category views and handles no-match recovery", () => {
-  const mountGallery = (items) => {
+  const mountGallery = (items, history, kind) => {
     for (const item of items) item.querySelector ??= () => null;
     const handlers = {};
     const search = {
@@ -123,6 +123,7 @@ test("actual gallery filter counts unique cards across featured and category vie
       "[data-open-apps]": noop,
       "#reader-theme": theme,
       "#gallery-search": search,
+      "#gallery-type": kind,
       "#gallery-count": status,
       "#gallery-empty": empty,
     };
@@ -141,10 +142,38 @@ test("actual gallery filter counts unique cards across featured and category vie
         new URL("../public/brand/navigation.js", import.meta.url),
         "utf8",
       ),
-      { document, window: { addEventListener() {} } },
+      { document, window: { history, addEventListener() {} } },
     );
     return { handlers, search, status, empty, items };
   };
+  const history = {
+    state: { prior: 17 },
+    replaceState(state, title, url) {
+      assert.equal(url, undefined);
+      this.state = state;
+    },
+  };
+  const kind = { value: "", addEventListener(type, listener) { this[type] = listener; } };
+  const cards = [
+    { textContent: "Tour poster", dataset: { kind: "photo" } },
+    { textContent: "Tour site", dataset: { kind: "link" } },
+  ];
+  const visit = mountGallery(cards, history, kind);
+  visit.search.value = "Tour";
+  visit.handlers.input();
+  kind.value = "photo";
+  kind.change();
+  kind.value = "";
+  const restored = mountGallery(cards, history, kind);
+  assert.equal(restored.search.value, "Tour");
+  assert.equal(kind.value, "photo");
+  assert.equal(restored.status.textContent, "1 of 2 items shown");
+  assert.equal(history.state.prior, 17);
+  assert.equal(mountGallery(cards).search.value, "");
+  kind.value = "";
+  restored.search.value = "";
+  restored.handlers.input();
+  assert.deepEqual(Object.keys(history.state), ["prior"]);
   const profile = mountGallery([
     // The same card renders in Featured and again under Games.
     { textContent: "Fictional game", dataset: { galleryId: "one", kind: "link" } },

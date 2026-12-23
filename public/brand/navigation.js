@@ -95,7 +95,37 @@ if (gallerySearch) {
         gallerySearch.dispatchEvent(new Event("input", { bubbles: true }));
         gallerySearch.focus();
     });
-    gallerySearch.addEventListener("input", filterGallery);
+    // Scope search and category to the current history entry. A shared URL
+    // always opens the public profile without someone else's filters.
+    const saved = window.history?.state?.showcaseFilter;
+    if (typeof saved?.query === "string")
+        gallerySearch.value = saved.query;
+    if (type && (saved?.kind === "photo" || saved?.kind === "link"))
+        type.value = saved.kind;
+    const remember = () => {
+        try {
+            const state = window.history.state;
+            if (state != null && (typeof state !== "object" || Array.isArray(state)))
+                return;
+            const next = { ...state };
+            const query = gallerySearch.value;
+            const kind = type?.value || "";
+            if (query || kind)
+                next.showcaseFilter = { query, kind };
+            else
+                delete next.showcaseFilter;
+            window.history.replaceState(next, "");
+        }
+        catch {
+            // Filter the page even if the browser limits history writes.
+        }
+    };
+    const update = () => {
+        filterGallery();
+        remember();
+    };
+    gallerySearch.addEventListener("input", update);
+    gallerySearch.addEventListener("change", remember);
     gallerySearch.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" ||
             event.isComposing ||
@@ -110,6 +140,6 @@ if (gallerySearch) {
         first.focus();
         first.scrollIntoView({ block: "center" });
     });
-    type?.addEventListener("change", filterGallery);
+    type?.addEventListener("change", update);
     filterGallery();
 }
