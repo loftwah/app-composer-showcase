@@ -142,7 +142,7 @@ test("actual gallery filter counts unique cards across featured and category vie
         new URL("../public/brand/navigation.js", import.meta.url),
         "utf8",
       ),
-      { document, window: { history, addEventListener() {} } },
+      { document, URL, window: { history, addEventListener() {} } },
     );
     return { handlers, search, status, empty, items };
   };
@@ -174,6 +174,17 @@ test("actual gallery filter counts unique cards across featured and category vie
   restored.search.value = "";
   restored.handlers.input();
   assert.deepEqual(Object.keys(history.state), ["prior"]);
+  const address = mountGallery(["/mix", "/mixed", "/mix?id=2"].map(path=>({
+    dataset:{kind:"link"},textContent:"Music",
+    querySelector(selector){return selector==="a.creator-link"?{href:"https://example.test"+path}:null},
+  })), history);
+  address.search.value="https://EXAMPLE.test/mix?from=private#venue";
+  address.handlers.input();
+  assert.deepEqual(address.items.map(item=>item.hidden),[false,true,true]);
+  assert.equal(history.state.showcaseFilter.query,"https://example.test/mix");
+  address.search.value="https://name:pass@example.test/mix";
+  address.handlers.input();
+  assert.equal(history.state.showcaseFilter,undefined);
   const profile = mountGallery([
     // The same card renders in Featured and again under Games.
     { textContent: "Fictional game", dataset: { galleryId: "one", kind: "link" } },

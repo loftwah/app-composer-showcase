@@ -79,14 +79,30 @@ if (gallerySearch) {
       text: fold((item.dataset.group ?? "") + " " + (words ?? "")),
     };
   });
+  // Match only a displayed destination. Never follow a pasted link or
+  // persist its credentials, query string or fragment in the history entry.
+  function destination(value: string) {
+    if (!/^https?:/i.test(value.trim())) return;
+    try {
+      const url = new URL(value);
+      if (url.username || url.password) return;
+      return url.origin + url.pathname;
+    } catch {
+      return;
+    }
+  }
   function filterGallery() {
+    const address = destination(gallerySearch.value);
     const query = fold(gallerySearch.value.trim()),
       terms = query.split(/\s+/),
       kind = type?.value || "";
     const shown = new Set();
     for (const { item, text } of index) {
       item.hidden = !(
-        terms.every((term) => text.includes(term)) &&
+        (address
+          ? item.querySelector<HTMLAnchorElement>("a.creator-link")?.href ===
+            address
+          : terms.every((term) => text.includes(term))) &&
         (!kind || item.dataset.kind === kind)
       );
       if (!item.hidden) shown.add(item.dataset.galleryId ?? item);
@@ -117,7 +133,10 @@ if (gallerySearch) {
       if (state != null && (typeof state !== "object" || Array.isArray(state)))
         return;
       const next = { ...state };
-      const query = gallerySearch.value;
+      const typed = gallerySearch.value;
+      const query = /^https?:/i.test(typed.trim())
+        ? (destination(typed) ?? "")
+        : typed;
       const kind = type?.value || "";
       if (query || kind) next.showcaseFilter = { query, kind };
       else delete next.showcaseFilter;
