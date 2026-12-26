@@ -715,6 +715,29 @@ test("public cards share one live list per source and preserve curated order", a
     assert.equal(card.url, f.item(scope, card.item_id).url);
   }
 
+  // One source omits three IDs. Only the exact lookup with a fresh public
+  // result can restore a card. The other source has the same IDs.
+  const complete = f.state.mutate;
+  f.state.mutate = (value) => {
+    if (value.resource !== a.resource) return complete(value);
+    if (value.items) {
+      const list = complete(value);
+      return { ...list, items: list.items.slice(3) };
+    }
+    if (value.id === "photo-31") throw Error("Dropped lookup");
+    if (value.id === "photo-30") return { ...value, visibility: "private" };
+    return value;
+  };
+  const partial = await read();
+  assert.deepEqual(
+    partial,
+    cards.filter((card) => !["a30", "a31"].includes(card.id)),
+  );
+  assert.equal(f.calls.length, 5);
+  f.state.mutate = complete;
+  assert.deepEqual(await read(), cards);
+  assert.equal(f.calls.length, 2);
+
   // A truncated list needs exact reads. Corrupt and inactive selections
   // cannot borrow a matching ID from an active configuration.
   f.sqlite.exec(
