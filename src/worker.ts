@@ -10,6 +10,7 @@ import {
   providerItems,
   providerItem,
   resolveCard as resolve,
+  resolvePublicCards,
   exportCard,
   sourceSelection,
   querySource,
@@ -230,9 +231,7 @@ const app = {
         const { results } = await env.DB.prepare(
           "SELECT * FROM cards WHERE status='published' ORDER BY position,id LIMIT 64",
         ).all();
-        const cards = await Promise.all(
-          results.map((c) => resolve(env, c).catch(() => null)),
-        );
+        const cards = await resolvePublicCards(env, results);
         return json({ contract: 1, cards: decorateCards(cards.filter(card=>card!==null),await styles(env)) });
       }
       if (path === "/api/provider" && req.method === "GET") {
@@ -475,7 +474,7 @@ const app = {
         // profile reads need not wait for the provider or for one another.
         const [cards, cardStyles, achievementSection, tagSection, usageSetting, savedInvitation] = await Promise.all([
           env.DB.prepare("SELECT * FROM cards WHERE status='published' ORDER BY position,id LIMIT 64")
-            .all().then(({results}) => Promise.all(results.map(c => resolve(env,c).catch(()=>null)))),
+            .all().then(({results}) => resolvePublicCards(env, results)),
           styles(env),
           readAchievements(env.DB).then(saved=>publicAchievements(saved.collection)).catch(()=>''),
           readTags(env.DB).then(saved=>publicTags(saved.collection,base)).catch(()=>''),

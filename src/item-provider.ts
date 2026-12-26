@@ -238,9 +238,74 @@ export async function providerItems(
   };
 }
 
-export async function resolveCard(
+// Keep a list lookup local to one public response and one activated source.
+// Guestbook lists up to 100 items. Avoid that payload on small collections.
+const listThreshold = 32;
+
+export async function resolvePublicCards(
+  env: ProviderEnvironment,
+  values: unknown[],
+) {
+  if (values.length < listThreshold || env.PROVIDER_ID !== "guestbook")
+    return Promise.all(
+      values.map((value) => resolveCard(env, value).catch(() => null)),
+    );
+
+  const groups = new Map<
+    string,
+    {
+      source?: ResourceSource;
+      ids: Set<string>;
+      items?: Promise<Map<string, ProviderItem>>;
+    }
+  >();
+  const lookups = values.map((value) => {
+    const card = record(value);
+    if (
+      !card ||
+      typeof card.id !== "string" ||
+      env.PROVIDER_ID !== card.provider ||
+      typeof card.item_id !== "string" ||
+      !itemID.test(card.item_id)
+    )
+      return;
+    let source;
+    try {
+      source = storedSource(card);
+    } catch {
+      return;
+    }
+    const key = prefix(source);
+    let group = groups.get(key);
+    if (!group) {
+      group = { source, ids: new Set() };
+      groups.set(key, group);
+    }
+    group.ids.add(card.item_id);
+    return group;
+  });
+  for (const group of groups.values()) {
+    if (group.ids.size >= listThreshold) {
+      group.items = providerItems(env, group.source)
+        .then((list) => new Map(list?.items.map((item) => [item.id, item])))
+        .catch(() => new Map<string, ProviderItem>());
+    }
+  }
+  return Promise.all(
+    values.map((value, i) =>
+      resolveWithList(env, value, lookups[i]?.items).catch(() => null),
+    ),
+  );
+}
+
+export function resolveCard(env: ProviderEnvironment, value: unknown) {
+  return resolveWithList(env, value);
+}
+
+async function resolveWithList(
   env: ProviderEnvironment,
   value: unknown,
+  list?: Promise<Map<string, ProviderItem>>,
 ): Promise<SourceCard | null> {
   const card = record(value);
   if (!card || typeof card.id !== "string") return null;
@@ -252,7 +317,9 @@ export async function resolveCard(
   if (card.provider !== env.PROVIDER_ID || typeof card.item_id !== "string")
     return null;
   const source = storedSource(card);
-  const item = await providerItem(env, card.item_id, source);
+  // A missing ID may still be approved beyond the first page.
+  const listed = list && (await list).get(card.item_id);
+  const item = listed ?? (await providerItem(env, card.item_id, source));
   const resolved = linkedCardContent({ ...card, id: card.id }, item);
   return resolved ? { ...resolved, ...(source ? { source } : {}) } : null;
 }
