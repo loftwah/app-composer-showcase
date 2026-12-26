@@ -405,3 +405,43 @@ test("fictional publication example works without reading owner data in standalo
     assert.match(body, /does not replace the owner/);
   }
 });
+
+test("prepared cards require active approval except for the published example", async () => {
+  globalThis.BUILD_SHA = "f".repeat(40);
+  const f = fixture();
+  try {
+    const path = "/brand/generated/profile-" + "b".repeat(64) + ".png";
+    const fetchPath = (pathname) =>
+      worker.fetch(new Request(f.env.PUBLIC_ORIGIN + pathname), f.env);
+    for (const base of ["", "/showcase"]) {
+      for (const variant of [
+        path,
+        path.replace("brand", "%62rand"),
+        path.replace("generated", "/generated"),
+      ]) {
+        const denied = await fetchPath(base + variant);
+        assert.equal(denied.status, 404);
+        assert.equal(denied.headers.get("cache-control"), "no-store");
+      }
+      assert.equal((await fetchPath(base + example.image.path)).status, 200);
+    }
+    const saved = await adopt(f.env, await shareCardSnapshot(f.env, defaults));
+    const config = JSON.parse(f.raw());
+    config._shareCard.image.path = path;
+    config._shareCard.image.sha256 = "b".repeat(64);
+    config.shareImage = f.env.PUBLIC_ORIGIN + path;
+    const save = () =>
+      f.sqlite
+        .prepare("UPDATE settings SET value=? WHERE id='config'")
+        .run(JSON.stringify(config));
+    save();
+    f.env.ASSETS.fetch = async () =>
+      new Response(bytes, { headers: { "Content-Type": "image/png" } });
+    assert.equal((await fetchPath(path)).status, 200);
+    config.shareImage = saved.previous.shareImage;
+    save();
+    assert.equal((await fetchPath(path)).status, 404);
+  } finally {
+    f.sqlite.close();
+  }
+});

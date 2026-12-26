@@ -50,3 +50,5 @@ export function launchKitExample(origin: string, base: string) {
     profile,
   );
 }
+
+export const exampleImagePath = example.image.path;

@@ -39,3 +39,11 @@ The receipt identifies the selected PNG by its complete SHA-256, MIME type, dime
 `/examples/launch-kit/` and the mounted `/showcase/examples/launch-kit/` show River Morgan, a fictional text-only profile. The exact maintained-renderer recipe is [river-typography.json](examples/river-typography.json); its generated image and publication facts are recorded in [river-publication.json](examples/river-publication.json). The example is an independently committed public page and immutable PNG, not a replacement for the owner’s selected artwork.
 
 Focused tests exercise actual SQLite compare-and-swap adoption, stale revisions, intervening writes, idempotency, manual-image preservation/rollback, owner access, complete PNG validation, response/type/dimension mismatch and standalone/mounted metadata. Local browser evidence uses the real Worker and fictional SQLite with synthetic origins and blocked external requests. That local activation proof and the released fictional example are distinct from a live owner-D1 activation. Deployment/live source identities and remaining device/platform acceptance belong in Composer #11.
+
+## Who can open an image
+
+Review the PNG on your device with the matching receipt. In Composer, choose the receipt first, then the PNG. The preview stays in the browser. Only commit an image that may appear in a public repository.
+
+The profile page and its image follow the same publication. A member card lives under `/p/<handle>/brand/generated/` with the published profile. Saving another draft leaves the published card in place. Publishing the replacement or hiding the profile withdraws the old URL. The unscoped route serves the current site owner’s approved card and the published River Morgan example. Composer adds `/showcase` to these paths.
+
+These responses use `Cache-Control: no-store`. Withdrawing an image cannot recall earlier downloads, copies held by social networks, previously cached responses or Git history.

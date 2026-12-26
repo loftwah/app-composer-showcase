@@ -1,9 +1,9 @@
 import {memberProfileBridge,publicMemberProfile} from "./member-profiles.ts";
 import {changeUsageSettings,countsAsProfileOpen,publicUsageProof,readUsageSettings,recordProfileOpen,recordUsageAction,usageDefinition,usageReport,usageWindows,UsageError} from './usage.ts';
 import {usageProofSection,usageStudio} from './usage-view.ts';
-import {launchKitExample} from './launch-kit-example.ts';
+import {launchKitExample,exampleImagePath} from './launch-kit-example.ts';
 import {shareCardStudio} from './share-card-view.ts';
-import {shareCardSnapshot,changeShareCard,ShareCardError,publicShareCardMetadata} from './share-card.ts';
+import {shareCardSnapshot,changeShareCard,ShareCardError,publicShareCardMetadata,publicCardAsset} from './share-card.ts';
 import {cardDestination} from './card-view.ts';
 import { collectResourceItem, collectionWriteProof } from "./resource-collection.ts";
 import {
@@ -132,6 +132,10 @@ const app = {
       const u = new URL(req.url),
         base = basePath(u, "showcase"),
         path = u.pathname.slice(base.length) || "/";
+      if(path.startsWith('/brand/generated/')){
+        const permitted=path===exampleImagePath?path:publicShareCardMetadata(await settings(env,defaults))._shareCard?.image.path;
+        return publicCardAsset(req,env,path,permitted);
+      }
       if(path==='/api/member-profiles')return memberProfileBridge(req,env,base,BUILD_SHA);
       if(path.startsWith('/p/'))return publicMemberProfile(req,env,base,path);
       const providerOrigin = env.ITEM_PROVIDER && env.PROVIDER_ID ? env.PROVIDER_ORIGIN : undefined;
@@ -512,6 +516,9 @@ const app = {
           config,
         );
       }
+      // Keep alternate encodings and path aliases out of the static asset fallback.
+      if (!/^\/[A-Za-z0-9._/-]*$/.test(path) || path.includes('//'))
+        return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
       if (env.ASSETS)
         return env.ASSETS.fetch(new Request(u.origin + path, req));
       return error("Page not found", 404);

@@ -24,6 +24,7 @@ import {
   shareCardSnapshot,
   changeShareCard,
   publicShareCardMetadata,
+  publicCardAsset,
 } from "./share-card.ts";
 import {
   providerItem,
@@ -803,9 +804,10 @@ export async function publicMemberProfile(
       status: 405,
       headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" },
     });
-  const match = /^\/p\/([a-z0-9][a-z0-9._-]{0,39})\/(api\/profile)?$/.exec(
-    path,
-  );
+  const match =
+    /^\/p\/([a-z0-9][a-z0-9._-]{0,39})\/(api\/profile|brand\/generated\/profile-[a-f0-9]{64}\.png)?$/.exec(
+      path,
+    );
   if (!match) return error("Profile not found.", 404);
   const row = await env.DB.prepare(
     "SELECT id,handle,published,published_revision FROM member_profiles WHERE handle=? AND visibility='published'",
@@ -814,11 +816,21 @@ export async function publicMemberProfile(
     .first<Pick<Row, "id" | "handle" | "published" | "published_revision">>();
   if (!row?.published) return error("Profile not found.", 404);
   const doc = document(row.published),
+    card = publicShareCardMetadata(config(doc)),
+    image = card._shareCard?.image,
     db = settingsView(doc),
     profile: Record<string, unknown> = {
       ...profileConfiguration(config(doc)),
-      ...publicShareCardMetadata(config(doc)),
+      ...card,
     };
+  if (match[2]?.startsWith("brand/"))
+    return publicCardAsset(req, env, "/" + match[2], image?.path);
+  if (image) {
+    const prefix =
+      new URL(env.PUBLIC_ORIGIN).origin + base + "/p/" + row.handle;
+    profile._shareCardOrigin = prefix;
+    profile.shareImage = prefix + image.path;
+  }
   const resolved = decorateCards(
     (
       await Promise.all(

@@ -409,3 +409,39 @@ export function publicShareCardMetadata(config: Record<string, unknown>) {
       }
     : {};
 }
+
+// The asset binding is private to this Worker. Only a current publication
+// (or the committed tutorial) can make a prepared PNG reachable over HTTP.
+export async function publicCardAsset(
+  req: Request,
+  env: Environment,
+  path: string,
+  permitted: string | undefined,
+) {
+  const headers = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (!["GET", "HEAD"].includes(req.method))
+    return new Response(null, {
+      status: 405,
+      headers: { ...headers, Allow: "GET, HEAD" },
+    });
+  if (
+    env.ASSETS &&
+    permitted === path &&
+    /^\/brand\/generated\/profile-[a-f0-9]{64}\.png$/.test(path)
+  ) {
+    const asset = await env.ASSETS.fetch(
+      new Request(new URL(path, req.url), { redirect: "manual" }),
+    );
+    if (
+      asset.status === 200 &&
+      asset.headers.get("content-type")?.split(";")[0] === "image/png"
+    )
+      return new Response(req.method === "HEAD" ? null : asset.body, {
+        headers: { ...headers, "Content-Type": "image/png" },
+      });
+  }
+  return new Response(null, { status: 404, headers });
+}

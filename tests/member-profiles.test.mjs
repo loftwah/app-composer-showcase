@@ -1,3 +1,4 @@
+import worker from "../src/worker.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -395,6 +396,11 @@ test("per-profile achievements, tags, presentation, private export, publication,
     assert.equal(adopted.status, 200, JSON.stringify(adopted.body));
     a = adopted.body;
     assert.equal(a.shareCard.approved.sha256, receipt.image.sha256);
+    globalThis.BUILD_SHA = source;
+    const scoped = "/p/" + receipt.text.handle + receipt.image.path;
+    const request = (path, method = "GET") =>
+      worker.fetch(new Request(origin + path, { method }), f.env);
+    assert.equal((await request(scoped)).status, 404);
     a = (await f.update("account-A", a, "publish")).body;
     for (const base of ["", "/showcase"]) {
       const page = await publicMemberProfile(
@@ -406,7 +412,7 @@ test("per-profile achievements, tags, presentation, private export, publication,
         markup = await page.text();
       assert.match(
         markup,
-        new RegExp(origin + base + receipt.image.path.replaceAll(".", "\\.")),
+        new RegExp(origin + base + scoped.replaceAll(".", "\\.")),
       );
       assert.match(markup, /og:image:type" content="image\/png/);
       assert.doesNotMatch(
@@ -423,7 +429,31 @@ test("per-profile achievements, tags, presentation, private export, publication,
       ).json();
       assert.equal(data.profile.cards.length, 1);
       assert.equal(data.profile.achievements.length, 0);
+      assert.equal(data.profile.config.shareImage, origin + base + scoped);
+      const card = await request(base + scoped);
+      assert.equal(card.headers.get("cache-control"), "no-store");
+      assert.equal(card.headers.get("content-type"), "image/png");
+      assert.deepEqual(Buffer.from(await card.arrayBuffer()), png);
+      const head = await request(base + scoped, "HEAD");
+      assert.equal(head.status, 200);
+      assert.equal(await head.text(), "");
+      assert.equal(
+        (await request(base + "/p/other" + receipt.image.path)).status,
+        404,
+      );
+      assert.equal(
+        (
+          await request(
+            base + scoped.replace(receipt.image.sha256, "a".repeat(64)),
+          )
+        ).status,
+        404,
+      );
     }
+    a = (await f.update("account-A", a, "hide")).body;
+    assert.equal((await request(scoped)).status, 404);
+    assert.equal((await request("/showcase" + scoped, "HEAD")).status, 404);
+    a = (await f.update("account-A", a, "publish")).body;
     const before = a.shareCard.profile.shareImage;
     a = (
       await f.update("account-A", a, "share-card", {
@@ -432,8 +462,10 @@ test("per-profile achievements, tags, presentation, private export, publication,
       })
     ).body;
     assert.notEqual(a.shareCard.profile.shareImage, before);
+    assert.equal((await request(scoped)).status, 200);
     a = (await f.update("account-A", a, "publish")).body;
     assert.equal(a.shareCard.approved, null);
+    assert.equal((await request(scoped)).status, 404);
     const exported = await f.call("account-A", "export", {
       resource: a.resource,
     });

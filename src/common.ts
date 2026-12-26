@@ -187,7 +187,7 @@ export function html(
   const defaultShareImage=origin+base+'/brand/linkarooie-share-20261018.jpg';
   const generated=profile._shareCard?.image;
   const generatedActive=generated&&/^\/brand\/generated\/profile-[a-f0-9]{64}\.png$/.test(generated.path)&&(profile.shareImage===origin+generated.path||profile.shareImage===profile._shareCardOrigin+generated.path);
-  const shareImage=generatedActive?origin+base+generated.path:imageURL(profile.shareImage,defaultShareImage);
+  const shareImage=generatedActive?origin+base+(pagePath.startsWith('/p/')?pagePath.slice(0,-1):'')+generated.path:imageURL(profile.shareImage,defaultShareImage);
   const imageAlt=generatedActive?String(generated.alt):profile.shareImage?title+' · '+description:'Linkarooie: a lime kangaroo selects an orange cassette in a purple workshop. Keep the good stuff together.';
   const shareImageMeta=generatedActive?'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/png">':shareImage===defaultShareImage?'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg">':'';
   const imageOrigins=[...new Set(['avatar','banner','shareImage'].map(key=>imageURL(profile[key],origin)).map(value=>new URL(value).origin))].join(' ');
