@@ -671,3 +671,67 @@ test("scoped writes bind the running source and actual mounted/standalone target
     f.close();
   }
 });
+
+test("public cards share one live list per source and preserve curated order", async (t) => {
+  const f = fixture();
+  t.after(() => f.close());
+  const insert = f.sqlite.prepare(
+    "INSERT INTO cards(id,title,provider,item_id,source_resource,source_configuration,position,status) VALUES(?,'stale','guestbook',?,?,?,?,'published')",
+  );
+  for (let i = 0; i < 32; i++) {
+    insert.run("a" + i, "photo-" + i, a.resource, 1, 2 * i);
+    insert.run("b" + i, "photo-" + i, b.resource, 1, 2 * i + 1);
+  }
+  f.state.mutate = (value) => {
+    if (!value.items) return value;
+    const scope = value.resource === a.resource ? a : b;
+    value.items = Array.from({ length: 32 }, (_, i) =>
+      f.item(scope, "photo-" + (31 - i)),
+    );
+    return value;
+  };
+  const read = async () => {
+    f.calls.length = 0;
+    const response = await f.request("/showcase/api/cards", undefined, false);
+    assert.equal(response.status, 200);
+    return (await response.json()).cards;
+  };
+  const cards = await read();
+  assert.equal(f.calls.length, 2);
+  assert.deepEqual(
+    f.calls.map((req) => new URL(req.url).pathname),
+    [a, b].map((scope) => "/r/" + scope.resource + "/c/1/api/items"),
+  );
+  assert.equal(cards.length, 64);
+  for (const [i, card] of cards.entries()) {
+    const scope = i % 2 ? b : a;
+    assert.equal(card.item_id, "photo-" + Math.floor(i / 2));
+    assert.equal(card.url, f.item(scope, card.item_id).url);
+  }
+
+  // A truncated list needs exact reads. Corrupt and inactive selections
+  // cannot borrow a matching ID from an active configuration.
+  f.sqlite.exec(
+    "UPDATE cards SET source_configuration=2 WHERE id='a0'; UPDATE cards SET source_configuration=NULL WHERE id='a1'",
+  );
+  f.state.mutate = (value) =>
+    value.items ? { ...value, items: [f.item(b, "photo-31")] } : value;
+  const truncated = await read();
+  assert.equal(truncated.length, 62);
+  assert.ok(truncated.every((card) => !["a0", "a1"].includes(card.id)));
+  assert.equal(f.calls.length, 63);
+  assert.ok(
+    f.calls.every((req) => new URL(req.url).pathname.startsWith("/r/")),
+  );
+
+  // A duplicate invalidates the whole list. An exact read still has to
+  // confirm approval, even for an item visible on the previous request.
+  f.state.mutate = (value) =>
+    value.items
+      ? { ...value, items: [f.item(b, "photo-31"), f.item(b, "photo-31")] }
+      : { ...value, visibility: "private" };
+  assert.deepEqual(await read(), []);
+  assert.equal(f.calls.length, 64);
+  f.state.fail = true;
+  assert.deepEqual(await read(), []);
+});
