@@ -146,3 +146,61 @@ test("publisher snapshot binding refuses another profile, stale revision and cha
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("RGB and RGBA cards check split chunks and filters throughout the inflated raster", async () => {
+  const { crc32, deflateSync } = await import("node:zlib");
+  function chunk(kind, data) {
+    const out = Buffer.alloc(data.length + 12);
+    out.writeUInt32BE(data.length);
+    out.write(kind, 4);
+    data.copy(out, 8);
+    out.writeUInt32BE(crc32(out.subarray(4, -4)), out.length - 4);
+    return out;
+  }
+  for (const channels of [3, 4]) {
+    const stride = 1200 * channels + 1;
+    const raw = Buffer.alloc(630 * stride, 255);
+    for (let row = 0; row < 630; row++) raw[row * stride] = row % 5;
+    function card(raster) {
+      const header = Buffer.alloc(13);
+      header.writeUInt32BE(1200);
+      header.writeUInt32BE(630, 4);
+      header[8] = 8;
+      header[9] = channels === 3 ? 2 : 6;
+      const data = deflateSync(raster);
+      const parts = [];
+      let start = 0;
+      for (let length = 1; length <= 8; length++) {
+        parts.push(chunk("IDAT", data.subarray(start, start + length)));
+        start += length;
+      }
+      return Buffer.concat([
+        Buffer.from("0089504e470d0a1a0a", "hex"),
+        chunk("IHDR", header),
+        ...parts,
+        chunk("IDAT", data.subarray(start)),
+        chunk("IEND", Buffer.alloc(0)),
+      ]).subarray(1);
+    }
+    await validateCardPNG(card(raw));
+    const damaged = card(raw);
+    damaged[41] ^= 1;
+    await assert.rejects(validateCardPNG(damaged), /damaged chunks/);
+    await assert.rejects(
+      validateCardPNG(card(raw.subarray(0, -1))),
+      /dimensions/,
+    );
+    await assert.rejects(
+      validateCardPNG(card(Buffer.concat([raw, Buffer.alloc(1)]))),
+      /exceeds/,
+    );
+    for (const row of [0, 4, 5, 629]) {
+      raw[row * stride] = 5;
+      await assert.rejects(
+        validateCardPNG(card(raw)),
+        /unsupported row filter/,
+      );
+      raw[row * stride] = row % 5;
+    }
+  }
+});
