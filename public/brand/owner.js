@@ -45,6 +45,21 @@ document.querySelector("#logout")?.addEventListener("click", async () => {
     }
 });
 const config = document.querySelector("#config");
+const comparison = document.querySelector(".heading-check");
+if (config && comparison) {
+    const title = config.querySelector('[name="title"]');
+    const intro = config.querySelector('[name="intro"]');
+    const update = () => {
+        comparison.querySelector("[data-preview-name]").textContent =
+            title.value.trim() || "Enter a title";
+        comparison.querySelector("[data-preview-intro]").textContent =
+            intro.value.trim();
+    };
+    comparison.hidden = false;
+    comparison.addEventListener("toggle", update);
+    config.addEventListener("input", update);
+    update();
+}
 config?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = config.querySelector("button"), status = config.querySelector("[data-config-message]");

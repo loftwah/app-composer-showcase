@@ -269,6 +269,7 @@ export function setupProfileSettings({
         if (control) control.value = value.config[key];
       }
       formBaseline = JSON.stringify(formValues());
+      configForm.dispatchEvent(new Event("input"));
       reset();
       input.value = "";
       show(

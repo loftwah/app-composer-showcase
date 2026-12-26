@@ -203,6 +203,7 @@ export function setupProfileSettings({ base, lock, isBusy, registerDraft, }) {
                     control.value = value.config[key];
             }
             formBaseline = JSON.stringify(formValues());
+            configForm.dispatchEvent(new Event("input"));
             reset();
             input.value = "";
             show("Profile settings applied. Save any other edits before refreshing to see the updated appearance.");
