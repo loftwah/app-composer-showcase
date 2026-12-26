@@ -785,3 +785,63 @@ test("public cards share one live list per source and preserve curated order", a
   f.state.fail = true;
   assert.deepEqual(await read(), []);
 });
+
+test("owner export batches only scoped cards and preserves every unavailable reference", async (t) => {
+  const f = fixture();
+  t.after(() => f.close());
+  const insert = f.sqlite.prepare(
+    "INSERT INTO cards(id,title,provider,item_id,source_resource,source_configuration,position,status) VALUES(?,'stale','guestbook',?,?,?,?,'published')",
+  );
+  for (let i = 0; i < 32; i++) insert.run("a" + i, "p" + i, a.resource, 1, i);
+  insert.run("legacy", "p0", null, null, 32);
+  insert.run("other", "p0", b.resource, 1, 33);
+  const read = async () => {
+    f.calls.length = 0;
+    const response = await f.request("/showcase/api/export");
+    assert.equal(response.status, 200);
+    const { cards } = await response.json();
+    assert.equal(cards.length, 34);
+    assert.equal(cards[32].title, "stale");
+    assert.equal(cards[32].sourceState, undefined);
+    assert.equal(cards[33].title, "Fictional Launch");
+    return cards;
+  };
+  const ids = Array.from({ length: 32 }, (_, i) => "p" + i);
+  f.state.mutate = (value) =>
+    value.items
+      ? {
+          ...value,
+          items: ids
+            .slice(1)
+            .reverse()
+            .map((id) => f.item(a, id)),
+          unavailableIds: ["p0"],
+        }
+      : value;
+  const cards = await read();
+  assert.equal(f.calls.length, 2);
+  assert.equal(cards[0].sourceState, "unavailable");
+  assert.equal(cards[0].source_resource, a.resource);
+  for (const key of ["title", "description", "image", "url"])
+    assert(!Object.hasOwn(cards[0], key));
+  assert.equal(cards[1].sourceState, "available");
+  assert.deepEqual(
+    cards.slice(0, 32).map((c) => c.item_id),
+    ids,
+  );
+  f.state.mutate = (value) =>
+    value.items ? { ...value, items: [f.item(a, "p0")] } : value;
+  const partial = await read();
+  assert.equal(f.calls.length, 33);
+  assert.equal(partial[31].title, "Fictional Trail");
+  const fetch = f.env.ITEM_PROVIDER.fetch;
+  let signal;
+  f.env.ITEM_PROVIDER.fetch = async (req) => {
+    if (!req.url.endsWith("/api/items")) return fetch(req);
+    signal = req.signal;
+    return new Promise(() => {});
+  };
+  const stalled = await read();
+  assert(signal.aborted);
+  assert.deepEqual(stalled, partial);
+});
