@@ -34,7 +34,7 @@ Profile-card adoption is authored in `src/share-card.ts`; `src/browser/share-car
 
 ## Standalone release timing
 
-Use `pnpm run deploy` on clean, reviewed, pushed main. The standalone Worker
+For the maintained operator site, use `pnpm run deploy` on clean, reviewed, pushed main. The standalone Worker
 runs all of `pnpm check`, then the same Worker dry run as `pnpm build`.
 The release avoids repeating the type and generated-file checks. On f1c5aae the
 full check took 9.185 seconds, build took 1.626 seconds and a separate repeat of
@@ -42,7 +42,7 @@ the type check took 0.876 seconds. These baseline measurements exclude upload.
 The mounted app has its own release path.
 
 One monotonic clock covers qualification, Worker packaging, source recheck,
-upload, exact public revision and the sharing card. The private
+forward migrations, upload, exact public revision and the sharing card. The private
 `.release/timing/receipt-<runId>.json` records each stage and the slowest stage.
 The target is 180 seconds. At 300 seconds the run breaches the limit. A slow
 verified deployment keeps serving and the receipt records the missed target.
@@ -65,7 +65,31 @@ follows Carry / forward’s in-progress reporting. Run
 
 Run `pnpm db:local` to apply the four forward SQL files under `migrations/` to local simulation. This script always passes `--local`. cf selects D1 by database ID and otherwise defaults to remote. Forks must replace the ID in both the script and `cloudflare.config.ts` before use. Existing Wrangler local data stays under `.wrangler/`. The new local state starts separately under `.cloudflare/state/`. Never copy production records to a fixture.
 
-Run `pnpm generate-types` to check both configs and local generated declarations. Only `pnpm run deploy` runs the guarded release. No D1 migration or secret write runs during release. Roll back code by reverting the change on main and releasing that revision. Keep the schema and creator data intact.
+Run `pnpm generate-types` to check both configs and local generated declarations. Only `pnpm run deploy` runs the guarded release. Both release paths apply forward migrations by D1 ID after the dry run, then check source again before upload. A failed migration stops upload. Neither path sets secrets. Roll back code by reverting the change on main and releasing that revision. Keep the schema and creator data intact.
+
+## Release an owned copy
+
+The owner or authorised agent checks the chosen account, repository, Worker, HTTPS domain, dedicated D1 and Composer editor first. Keep the upstream repository in `app.manifest.json` for attribution. Record the upstream commit separately from your new main commit and the Worker version. Save a separate JSON record outside the checkout. Use actual reviewed values in place of this fictional example.
+
+```json
+{
+  "version": 1,
+  "app": "showcase",
+  "repository": "https://github.com/fictional/river",
+  "accountId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "worker": "river-profile",
+  "publicOrigin": "https://profile.river.test",
+  "composerOrigin": "https://admin.river.test",
+  "database": { "name": "river-profile-db", "id": "a472435a-2cc0-4aae-a334-cddba03451cb" },
+  "provider": { "worker": "river-book", "publicOrigin": "https://book.river.test" }
+}
+```
+
+1. Set the matching literal values in `cloudflare.config.ts`. Use the public hostname for the single domain, the same HTTPS origin for `PUBLIC_ORIGIN` and `PROFILE_ORIGIN`, and the Composer origin for `COMPOSER_ISSUER` and the existing editor path in `OWNER_STUDIO_URL`. Set `workersDev` and `previewUrls` to false. Bind `DB` by name and ID. For a paired release, match the Guestbook Worker in `ITEM_PROVIDER` and its origin in `PROVIDER_ORIGIN`. For links alone omit `provider`, `ITEM_PROVIDER` and all three `PROVIDER_*` bindings.
+2. Review and push main to the chosen GitHub origin. Run `pnpm run deploy --check-owner-target /path/to/file.json` from the clean checkout. This compares the record to the local origin, origin/main, manifest and configuration without contacting a provider. It cannot confirm ownership, live permissions or installed credentials.
+3. With the account, app-owned storage and existing credential connection confirmed, run `pnpm run deploy --owner-target /path/to/file.json` for the authorised release. It verifies the owned build and sharing image. Check the actual visitor page and editor connection. Private timing receipts stay in `.release/owner-timing/`. This flow does not create GitHub issues or provision missing bindings.
+
+If the target changes, review it again. Do not reuse the operator’s settings or switch off the guard. Keep the database intact if a release stops.
 
 ## Check a profile edit
 

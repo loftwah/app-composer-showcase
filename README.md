@@ -4,11 +4,11 @@ Linkarooie publishes a small creator profile and curated collection: write links
 
 [Development commands and checked source ownership](ENGINEERING.md).
 
-`pnpm install --frozen-lockfile; pnpm check; pnpm db:local; pnpm dev`. Deployment: provision isolated D1, apply the forward migrations in `migrations/` in order, set `OWNER_API_TOKEN` using the selected Worker’s secret input, then `pnpm run deploy`. No GitHub Actions. Secrets never belong in source.
+`pnpm install --frozen-lockfile; pnpm check; pnpm db:local; pnpm dev`. For a [separate deployment](ENGINEERING.md#release-an-owned-copy), confirm the account, Worker, isolated D1 and owner connection first. The guarded release runs forward migrations before uploading code. It never sets secrets. Keep credentials out of source.
 
 Versioned app contract: `app.manifest.json`. Linkarooie **consumes** Guestbook’s contract-1 `/api/items` and `/api/items/:id` provider API. It checks current public approval each time a linked moment is resolved. Here / there owns the media and moderation; this repository owns the curated cards and profile, and grants no provider moderation rights. A downloaded public copy cannot be recalled.
 
-Owner entry is `/owner`. This instance sets `OWNER_STUDIO_URL` to its existing Cloudflare-protected Composer editor, selecting this app. The redirect creates no app session and grants no API permission. Independent installations omit that optional variable and retain the local runtime-credential studio. Public registration is not added. Public browsing works without Composer. The studio is owner-only; photos are uploaded and moderated in Guestbook. No anonymous multi-tenant promise is added. Composition mounts this service under its manifest route. Data remains with the app, never inside Composer.
+Owner entry is `/owner`. This instance sets `OWNER_STUDIO_URL` to its existing Cloudflare-protected Composer editor, selecting this app. The redirect creates no app session and grants no API permission. The guarded pair uses the selected Composer editor. An installation without this optional redirect uses the local runtime-credential studio. Public registration is not added. Public browsing works without Composer. The studio is owner-only; photos are uploaded and moderated in Guestbook. No anonymous multi-tenant promise is added. Composition mounts this service under its manifest route. Data remains with the app, never inside Composer.
 
 ![Current Loftwah public screen](docs/images/public-profile-20261018.png)
 

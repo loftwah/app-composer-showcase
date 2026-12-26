@@ -2,10 +2,11 @@ import {
   createGitHubAdapter,
   createReleaseRun,
 } from "./lib/release-timing.mjs";
+import { releaseTarget } from "./release-target.mjs";
 import { verifySharing } from "./verify-sharing.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 if (git(["status", "--porcelain"]))
@@ -19,11 +20,6 @@ if (
 const sha = git(["rev-parse", "HEAD"]);
 const root = realpathSync(".");
 const remote = git(["remote", "get-url", "origin"]);
-if (
-  process.env.CLOUDFLARE_ACCOUNT_ID &&
-  process.env.CLOUDFLARE_ACCOUNT_ID !== "1003dc1d93af0ebea56b2f1252f89627"
-)
-  throw Error("Unexpected deployment account.");
 const targetConfig = readFileSync("cloudflare.config.ts");
 const objectFormat = git(["rev-parse", "--show-object-format"]);
 const files = git(["ls-tree", "-r", "-z", sha])
@@ -48,6 +44,17 @@ const unchanged = () => {
       !readFileSync("cloudflare.config.ts").equals(targetConfig)
     )
       throw new Error("Source or target identity changed");
+    const migrations = readdirSync("migrations").map((name) =>
+      resolve("migrations", name),
+    );
+    if (
+      !migrations.length ||
+      migrations.some(
+        (path) =>
+          !path.endsWith(".sql") || !files.some((file) => file.path === path),
+      )
+    )
+      throw Error("Use only tracked forward migrations.");
     for (const file of files) {
       const stat = lstatSync(file.path);
       if (
@@ -71,13 +78,55 @@ const unchanged = () => {
   }
 };
 unchanged();
+const args = process.argv.slice(2);
+const {
+  target: destination,
+  bytes: approvedTarget,
+  repo,
+  owner,
+  checkOnly,
+} = releaseTarget({
+  args,
+  remote,
+  config: targetConfig.toString("utf8"),
+  manifest: JSON.parse(readFileSync("app.manifest.json", "utf8")),
+  account: process.env.CLOUDFLARE_ACCOUNT_ID,
+});
+const target = destination.publicOrigin;
+
+function preflight() {
+  unchanged();
+  if (owner && !readFileSync(args[1]).equals(approvedTarget))
+    throw Error("Owner target changed during release.");
+}
+if (checkOnly) {
+  preflight();
+  console.log(
+    JSON.stringify({
+      status: "owner-target-checked",
+      app: "showcase",
+      repo,
+      revision: sha,
+      worker: destination.worker,
+      origin: target,
+      provider: !!destination.provider,
+      remoteChecked: false,
+      deployed: false,
+    }),
+  );
+  process.exit(0);
+}
 // Leave the event loop free to report overdue checks or uploads without
 // killing an in-flight deployment or changing its arguments.
 function pnpm(args) {
   return new Promise((resolve, reject) => {
     const child = spawn("pnpm", args, {
       stdio: "inherit",
-      env: { ...process.env, SHOWCASE_BUILD_SHA: sha },
+      env: {
+        ...process.env,
+        CLOUDFLARE_ACCOUNT_ID: destination.accountId,
+        SHOWCASE_BUILD_SHA: sha,
+      },
     });
     child.once("error", reject);
     child.once("close", (code, signal) => {
@@ -89,17 +138,15 @@ function pnpm(args) {
     });
   });
 }
-const repo = "loftwah/app-composer-showcase";
-const target = "https://showcase.loftwah.com";
 const release = createReleaseRun({
   repo,
-  project: "composer-showcase",
+  project: destination.worker,
   sha,
   releasePath: "scripts/deploy.mjs",
   kind: "worker-production",
-  receiptDir: ".release/timing",
+  receiptDir: owner ? ".release/owner-timing" : ".release/timing",
   firstEditAt: process.env.SHOWCASE_FIRST_EDIT_AT,
-  github: createGitHubAdapter({ repo }),
+  github: owner ? null : createGitHubAdapter({ repo }),
 });
 const timer = setInterval(() => {
   void release
@@ -116,9 +163,24 @@ try {
   await release.stage("required checks", () => pnpm(["check"]));
   // check already ran check:types. Retain the same Worker dry run as pnpm build.
   await release.stage("Worker dry run", () => pnpm(["build:worker"]));
-  await release.stage("reviewed source preflight", () => unchanged());
+  await release.stage("reviewed source preflight", preflight);
+  await release.stage("forward D1 migrations", () =>
+    pnpm([
+      "exec",
+      "cf",
+      "d1",
+      "migrations",
+      "apply",
+      destination.database.id,
+      "--dir",
+      "migrations",
+      "--mode",
+      "production",
+    ]),
+  );
+  await release.stage("source after migration", preflight);
   await release.stage("Worker upload", () =>
-    pnpm(["exec", "cf", "deploy", "--mode", "production"]),
+    pnpm(["exec", "cf", "deploy", "--no-provision", "--mode", "production"]),
   );
   let verified = false;
   await release.stage("exact live identity", async () => {

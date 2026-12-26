@@ -23,6 +23,7 @@ const files = [
     .filter((file) => /\.(ts|mts)$/.test(file))
     .map((file) => "src/browser/" + file),
   "scripts/deploy.mjs",
+  "scripts/release-target.mjs",
   "scripts/run-worker.mjs",
   "tests/deploy-source.test.mjs",
   "scripts/build-source.mjs",
