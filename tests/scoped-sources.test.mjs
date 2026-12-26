@@ -738,6 +738,27 @@ test("public cards share one live list per source and preserve curated order", a
   assert.deepEqual(await read(), cards);
   assert.equal(f.calls.length, 2);
 
+  // A complete selection can rule out two IDs. Overlap, duplicates,
+  // missing IDs and unrelated IDs cannot suppress the exact fallback.
+  for (const unavailableIds of [
+    ["photo-30", "photo-31"],
+    ["photo-31", "photo-31"],
+    ["photo-30"],
+    ["photo-30", "photo-1"],
+    ["photo-31", "foreign"],
+    "wrong-type",
+  ]) {
+    f.state.mutate = (value) => {
+      if (!value.items || value.resource !== a.resource) return complete(value);
+      const list = complete(value);
+      return { ...list, items: list.items.slice(2), unavailableIds };
+    };
+    const confirmed =
+      unavailableIds[0] === "photo-30" && unavailableIds[1] === "photo-31";
+    assert.deepEqual(await read(), confirmed ? partial : cards);
+    assert.equal(f.calls.length, confirmed ? 2 : 4);
+  }
+
   // A truncated list needs exact reads. Corrupt and inactive selections
   // cannot borrow a matching ID from an active configuration.
   f.sqlite.exec(
