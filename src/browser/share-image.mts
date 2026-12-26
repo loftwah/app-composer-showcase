@@ -64,6 +64,19 @@ export function imageDimensions(bytes: Uint8Array): Raster {
   throw Error("Sharing image format is not a supported raster.");
 }
 
+const crcTable = Uint32Array.from({ length: 256 }, (_, byte) => {
+  let value = byte;
+  for (let bit = 0; bit < 8; bit++)
+    value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+  return value;
+});
+
+// Each successive table advances a byte's CRC by one more zero byte.
+const advanceByte = (value: number) => crcTable[value & 255] ^ (value >>> 8);
+const crc2 = crcTable.map(advanceByte);
+const crc3 = crc2.map(advanceByte);
+const crc4 = crc3.map(advanceByte);
+
 // Canvas exports use 8-bit RGB/RGBA without interlacing. Validate the complete
 // encoded raster with bounded streaming inflation before publication.
 export async function validateCardPNG(bytes: Uint8Array): Promise<void> {
@@ -80,11 +93,18 @@ export async function validateCardPNG(bytes: Uint8Array): Promise<void> {
     channels = 0;
   const crc = (start: number, end: number) => {
     let value = 0xffffffff;
-    for (let i = start; i < end; i++) {
-      value ^= bytes[i];
-      for (let bit = 0; bit < 8; bit++)
-        value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+    let i = start;
+    // The low byte arrives first, so it passes through all four steps.
+    for (; i + 4 <= end; i += 4) {
+      const word = value ^ view.getUint32(i, true);
+      value =
+        crc4[word & 255] ^
+        crc3[(word >>> 8) & 255] ^
+        crc2[(word >>> 16) & 255] ^
+        crcTable[word >>> 24];
     }
+    for (; i < end; i++)
+      value = crcTable[(value ^ bytes[i]) & 255] ^ (value >>> 8);
     return (value ^ 0xffffffff) >>> 0;
   };
   while (offset + 12 <= bytes.length) {
@@ -153,7 +173,8 @@ export async function validateCardPNG(bytes: Uint8Array): Promise<void> {
     reader = stream.getReader(),
     stride = 1200 * channels + 1,
     expected = stride * 630;
-  let inflated = 0;
+  let inflated = 0,
+    nextFilter = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -162,8 +183,8 @@ export async function validateCardPNG(bytes: Uint8Array): Promise<void> {
         throw Error(
           "The PNG decompressed size exceeds its declared dimensions.",
         );
-      for (let i = 0; i < value.length; i++)
-        if ((inflated + i) % stride === 0 && value[i] > 4)
+      for (; nextFilter < inflated + value.length; nextFilter += stride)
+        if (value[nextFilter - inflated] > 4)
           throw Error("The PNG contains an unsupported row filter.");
       inflated += value.length;
     }
