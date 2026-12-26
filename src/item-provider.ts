@@ -123,6 +123,7 @@ async function readProvider(
   env: ProviderEnvironment,
   path: string,
   source?: ResourceSource,
+  ids?: Set<string>,
 ): Promise<Row | null> {
   if (!env.ITEM_PROVIDER || !env.PROVIDER_ORIGIN || !env.PROVIDER_ID)
     return null;
@@ -131,6 +132,7 @@ async function readProvider(
   const response = await env.ITEM_PROVIDER.fetch(
     new Request(origin + base + prefix(source) + path, {
       redirect: "manual",
+      headers: ids ? { "Guestbook-Item-Ids": [...ids].join(",") } : undefined,
       signal: AbortSignal.timeout(4000),
     }),
   );
@@ -220,8 +222,9 @@ export async function providerItem(
 export async function providerItems(
   env: ProviderEnvironment,
   source?: ResourceSource,
+  ids?: Set<string>,
 ) {
-  const body = await readProvider(env, "/api/items", source);
+  const body = await readProvider(env, "/api/items", source, ids);
   if (!body || !Array.isArray(body.items) || body.items.length > 200)
     return null;
   const items = body.items.map((item) => eligibleItem(env, item, source));
@@ -286,7 +289,9 @@ export async function resolvePublicCards(
   });
   for (const group of groups.values()) {
     if (group.ids.size >= listThreshold) {
-      group.items = providerItems(env, group.source)
+      // Older Guestbook versions ignore the filter and return the first
+      // page. Keep the exact lookup for any missing IDs in either case.
+      group.items = providerItems(env, group.source, group.ids)
         .then((list) => new Map(list?.items.map((item) => [item.id, item])))
         .catch(() => new Map<string, ProviderItem>());
     }

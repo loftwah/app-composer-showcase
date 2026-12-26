@@ -702,6 +702,12 @@ test("public cards share one live list per source and preserve curated order", a
     f.calls.map((req) => new URL(req.url).pathname),
     [a, b].map((scope) => "/r/" + scope.resource + "/c/1/api/items"),
   );
+  for (const call of f.calls) {
+    assert.deepEqual(
+      call.headers.get("Guestbook-Item-Ids")?.split(","),
+      Array.from({ length: 32 }, (_, i) => "photo-" + i),
+    );
+  }
   assert.equal(cards.length, 64);
   for (const [i, card] of cards.entries()) {
     const scope = i % 2 ? b : a;
