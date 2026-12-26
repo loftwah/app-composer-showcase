@@ -124,6 +124,7 @@ async function readProvider(
   path: string,
   source?: ResourceSource,
   ids?: Set<string>,
+  signal?: AbortSignal,
 ): Promise<Row | null> {
   if (!env.ITEM_PROVIDER || !env.PROVIDER_ORIGIN || !env.PROVIDER_ID)
     return null;
@@ -133,7 +134,7 @@ async function readProvider(
     new Request(origin + base + prefix(source) + path, {
       redirect: "manual",
       headers: ids ? { "Guestbook-Item-Ids": [...ids].join(",") } : undefined,
-      signal: AbortSignal.timeout(4000),
+      signal: signal ?? AbortSignal.timeout(4000),
     }),
   );
   if (!response.ok) return null;
@@ -223,8 +224,9 @@ export async function providerItems(
   env: ProviderEnvironment,
   source?: ResourceSource,
   ids?: Set<string>,
+  signal?: AbortSignal,
 ) {
-  const body = await readProvider(env, "/api/items", source, ids);
+  const body = await readProvider(env, "/api/items", source, ids, signal);
   if (!body || !Array.isArray(body.items) || body.items.length > 200)
     return null;
   const items = body.items.map((item) => eligibleItem(env, item, source));
@@ -256,13 +258,45 @@ export async function providerItems(
   };
 }
 
-// Keep a list lookup local to one public response and one activated source.
+// Keep a list lookup local to one response and one activated source.
 // Guestbook lists up to 100 items. Avoid that payload on small collections.
 const listThreshold = 32;
 
-export async function resolvePublicCards(
+// An owner refresh should not wait for the full provider timeout before
+// recovering older cards individually. Also handle bindings that ignore abort.
+async function exportList(
+  env: ProviderEnvironment,
+  source: ResourceSource,
+  ids: Set<string>,
+) {
+  const controller = new AbortController();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      providerItems(env, source, ids, controller.signal),
+      new Promise<null>((resolve) => {
+        timeout = setTimeout(() => {
+          resolve(null);
+          controller.abort();
+        }, 100);
+      }),
+    ]);
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+  }
+}
+
+export function resolvePublicCards(
   env: ProviderEnvironment,
   values: unknown[],
+) {
+  return resolveCards(env, values, "public");
+}
+
+async function resolveCards(
+  env: ProviderEnvironment,
+  values: unknown[],
+  purpose: "public" | "export",
 ) {
   if (values.length < listThreshold || env.PROVIDER_ID !== "guestbook")
     return Promise.all(
@@ -304,7 +338,11 @@ export async function resolvePublicCards(
   });
   for (const group of groups.values()) {
     if (group.ids.size >= listThreshold) {
-      group.items = providerItems(env, group.source, group.ids)
+      const request =
+        purpose === "export" && group.source
+          ? exportList(env, group.source, group.ids)
+          : providerItems(env, group.source, group.ids);
+      group.items = request
         .then((list) => {
           const found = new Map<string, ProviderItem | null>();
           if (list?.complete) for (const id of group.ids) found.set(id, null);
@@ -348,16 +386,31 @@ async function resolveWithList(
   return resolved ? { ...resolved, ...(source ? { source } : {}) } : null;
 }
 
-export async function exportCard(
-  env: ProviderEnvironment,
+export async function exportCard(env: ProviderEnvironment, value: unknown) {
+  return (await exportCards(env, [value]))[0];
+}
+
+export async function exportCards(env: ProviderEnvironment, values: unknown[]) {
+  // Legacy exports preserve their stored representation without a provider read.
+  const scoped = values.map((value) => {
+    const card = record(value);
+    return card?.source_resource == null && card?.source_configuration == null
+      ? null
+      : value;
+  });
+  const resolved = await resolveCards(env, scoped, "export");
+  return values.map((value, index) => exportedCard(value, resolved[index]));
+}
+
+function exportedCard(
   value: unknown,
-): Promise<SourceCard | null> {
+  resolved: SourceCard | null,
+): SourceCard | null {
   const card = record(value);
   if (!card || typeof card.id !== "string") return null;
   // Legacy owner records retain their existing portable representation.
   if (card.source_resource == null && card.source_configuration == null)
     return { ...card, id: card.id };
-  const resolved = await resolveCard(env, card).catch(() => null);
   if (resolved) return { ...resolved, sourceState: "available" };
   let source: ResourceSource | undefined;
   try {
