@@ -208,6 +208,10 @@ test('owner can publish a curated link with no Guestbook configuration', async (
   assert.equal(studio.status, 200);
   const studioHtml = await studio.text();
   assert.match(studioHtml, /Add your own card/);
+  assert.match(studioHtml, /Compare title and introduction/);
+  assert.match(studioHtml, /data-preview-name/);
+  assert.match(studioHtml, /brand\/linkarooie-art-20261018-480.webp/);
+  assert.doesNotMatch(await (await f.request("/owner", null, false)).text(), /data-preview-name|curator-credit" href/);
   assert.doesNotMatch(studioHtml, /Feature an approved moment|Invite a note/);
   const created = await f.request('/api/cards', {
    title: 'Independent fictional link', url: 'https://example.test/link', status: 'published',
