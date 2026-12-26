@@ -702,11 +702,61 @@ test("public cards share one live list per source and preserve curated order", a
     f.calls.map((req) => new URL(req.url).pathname),
     [a, b].map((scope) => "/r/" + scope.resource + "/c/1/api/items"),
   );
+  for (const call of f.calls) {
+    assert.deepEqual(
+      call.headers.get("Guestbook-Item-Ids")?.split(","),
+      Array.from({ length: 32 }, (_, i) => "photo-" + i),
+    );
+  }
   assert.equal(cards.length, 64);
   for (const [i, card] of cards.entries()) {
     const scope = i % 2 ? b : a;
     assert.equal(card.item_id, "photo-" + Math.floor(i / 2));
     assert.equal(card.url, f.item(scope, card.item_id).url);
+  }
+
+  // One source omits three IDs. Only the exact lookup with a fresh public
+  // result can restore a card. The other source has the same IDs.
+  const complete = f.state.mutate;
+  f.state.mutate = (value) => {
+    if (value.resource !== a.resource) return complete(value);
+    if (value.items) {
+      const list = complete(value);
+      return { ...list, items: list.items.slice(3) };
+    }
+    if (value.id === "photo-31") throw Error("Dropped lookup");
+    if (value.id === "photo-30") return { ...value, visibility: "private" };
+    return value;
+  };
+  const partial = await read();
+  assert.deepEqual(
+    partial,
+    cards.filter((card) => !["a30", "a31"].includes(card.id)),
+  );
+  assert.equal(f.calls.length, 5);
+  f.state.mutate = complete;
+  assert.deepEqual(await read(), cards);
+  assert.equal(f.calls.length, 2);
+
+  // A complete selection can rule out two IDs. Overlap, duplicates,
+  // missing IDs and unrelated IDs cannot suppress the exact fallback.
+  for (const unavailableIds of [
+    ["photo-30", "photo-31"],
+    ["photo-31", "photo-31"],
+    ["photo-30"],
+    ["photo-30", "photo-1"],
+    ["photo-31", "foreign"],
+    "wrong-type",
+  ]) {
+    f.state.mutate = (value) => {
+      if (!value.items || value.resource !== a.resource) return complete(value);
+      const list = complete(value);
+      return { ...list, items: list.items.slice(2), unavailableIds };
+    };
+    const confirmed =
+      unavailableIds[0] === "photo-30" && unavailableIds[1] === "photo-31";
+    assert.deepEqual(await read(), confirmed ? partial : cards);
+    assert.equal(f.calls.length, confirmed ? 2 : 4);
   }
 
   // A truncated list needs exact reads. Corrupt and inactive selections

@@ -123,6 +123,7 @@ async function readProvider(
   env: ProviderEnvironment,
   path: string,
   source?: ResourceSource,
+  ids?: Set<string>,
 ): Promise<Row | null> {
   if (!env.ITEM_PROVIDER || !env.PROVIDER_ORIGIN || !env.PROVIDER_ID)
     return null;
@@ -131,6 +132,7 @@ async function readProvider(
   const response = await env.ITEM_PROVIDER.fetch(
     new Request(origin + base + prefix(source) + path, {
       redirect: "manual",
+      headers: ids ? { "Guestbook-Item-Ids": [...ids].join(",") } : undefined,
       signal: AbortSignal.timeout(4000),
     }),
   );
@@ -220,8 +222,9 @@ export async function providerItem(
 export async function providerItems(
   env: ProviderEnvironment,
   source?: ResourceSource,
+  ids?: Set<string>,
 ) {
-  const body = await readProvider(env, "/api/items", source);
+  const body = await readProvider(env, "/api/items", source, ids);
   if (!body || !Array.isArray(body.items) || body.items.length > 200)
     return null;
   const items = body.items.map((item) => eligibleItem(env, item, source));
@@ -230,11 +233,26 @@ export async function providerItems(
     new Set(items.map((item) => item?.id)).size !== items.length
   )
     return null;
+  const visible = items.filter((item): item is ProviderItem => item !== null);
+  // Only a complete, disjoint answer for this exact selection can rule
+  // out a missing ID. Old or truncated lists still need individual reads.
+  const missing = body.unavailableIds;
+  const accounted =
+    ids &&
+    Array.isArray(missing) &&
+    missing.length + visible.length === ids.size
+      ? new Set([...visible.map((item) => item.id), ...missing])
+      : null;
+  const complete =
+    ids &&
+    accounted?.size === ids.size &&
+    [...ids].every((id) => accounted.has(id));
   return {
     contract: 1,
     provider: env.PROVIDER_ID,
     ...(source ? { source, resource: source.resource } : {}),
-    items: items.filter((item): item is ProviderItem => item !== null),
+    items: visible,
+    ...(complete ? { complete: true } : {}),
   };
 }
 
@@ -256,7 +274,7 @@ export async function resolvePublicCards(
     {
       source?: ResourceSource;
       ids: Set<string>;
-      items?: Promise<Map<string, ProviderItem>>;
+      items?: Promise<Map<string, ProviderItem | null>>;
     }
   >();
   const lookups = values.map((value) => {
@@ -286,8 +304,13 @@ export async function resolvePublicCards(
   });
   for (const group of groups.values()) {
     if (group.ids.size >= listThreshold) {
-      group.items = providerItems(env, group.source)
-        .then((list) => new Map(list?.items.map((item) => [item.id, item])))
+      group.items = providerItems(env, group.source, group.ids)
+        .then((list) => {
+          const found = new Map<string, ProviderItem | null>();
+          if (list?.complete) for (const id of group.ids) found.set(id, null);
+          for (const item of list?.items ?? []) found.set(item.id, item);
+          return found;
+        })
         .catch(() => new Map<string, ProviderItem>());
     }
   }
@@ -305,7 +328,7 @@ export function resolveCard(env: ProviderEnvironment, value: unknown) {
 async function resolveWithList(
   env: ProviderEnvironment,
   value: unknown,
-  list?: Promise<Map<string, ProviderItem>>,
+  list?: Promise<Map<string, ProviderItem | null>>,
 ): Promise<SourceCard | null> {
   const card = record(value);
   if (!card || typeof card.id !== "string") return null;
@@ -319,6 +342,7 @@ async function resolveWithList(
   const source = storedSource(card);
   // A missing ID may still be approved beyond the first page.
   const listed = list && (await list).get(card.item_id);
+  if (listed === null) return null;
   const item = listed ?? (await providerItem(env, card.item_id, source));
   const resolved = linkedCardContent({ ...card, id: card.id }, item);
   return resolved ? { ...resolved, ...(source ? { source } : {}) } : null;
