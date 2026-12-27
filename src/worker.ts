@@ -390,7 +390,7 @@ const app = {
         }
         const id = crypto.randomUUID();
         const created=await env.DB.prepare(
-          "INSERT INTO cards(id,title,description,url,provider,item_id,position,status) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM cards)<64 RETURNING id",
+          "INSERT INTO cards(id,title,description,url,provider,item_id,position,status) SELECT ?,?,?,?,?,?,COALESCE(MAX(position),-1)+1,? FROM cards HAVING COUNT(*)<64 RETURNING id",
         )
           .bind(
             id,
@@ -399,7 +399,6 @@ const app = {
             url,
             providerID,
             item,
-            count?.n ?? 0,
             status,
           )
           .first();

@@ -86,7 +86,7 @@ export async function collectResourceItem(
   try {
     // Scoped metadata is resolved at each read; it is never copied into storage.
     const created = await env.DB.prepare(
-      "INSERT INTO cards(id,title,description,url,provider,item_id,position,status,source_resource,source_configuration) SELECT ?1,'','',NULL,?2,?3,COUNT(*),?4,?5,?6 FROM cards HAVING COUNT(*)<64 RETURNING id,status",
+      "INSERT INTO cards(id,title,description,url,provider,item_id,position,status,source_resource,source_configuration) SELECT ?1,'','',NULL,?2,?3,COALESCE(MAX(position),-1)+1,?4,?5,?6 FROM cards HAVING COUNT(*)<64 RETURNING id,status",
     )
       .bind(
         id,

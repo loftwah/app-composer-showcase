@@ -845,3 +845,51 @@ test("owner export batches only scoped cards and preserves every unavailable ref
   assert(signal.aborted);
   assert.deepEqual(stalled, partial);
 });
+
+for (const base of ["", "/showcase"]) {
+  test(`new links and Guestbook cards follow surviving cards after removal at ${base || "/"}`, async () => {
+    const f = fixture();
+    try {
+      const add = async (fields) => {
+        const response = await f.request(base + "/api/cards", {
+          ...fields,
+          status: "published",
+        });
+        assert.equal(response.status, 201);
+        return (await response.json()).id;
+      };
+      const link = (title) =>
+        add({ title, url: "https://example.test/" + title });
+      const ids = [];
+      for (const title of ["Pier", "Ferry", "Map", "Tides"])
+        ids.push(await link(title));
+      for (const id of ids.splice(0, 2))
+        assert.equal(
+          (await f.request(base + "/api/cards", { id, delete: true })).status,
+          200,
+        );
+      ids.push(await link("Lanterns"));
+      ids.push(await add({ item: "same-item", source: a }));
+      ids.push(await add({ item: "legacy" }));
+      const read = async (owner) => {
+        const path = owner ? "/api/export" : "/api/cards";
+        const response = await f.request(base + path, undefined, owner);
+        assert.equal(response.status, 200);
+        return (await response.json()).cards.map((card) => card.id);
+      };
+      assert.deepEqual(await read(true), ids);
+      assert.deepEqual(await read(false), ids);
+      const updated = [...ids].reverse();
+      const move = await f.request(base + "/api/reorder", {
+        ids: updated,
+        expectedOrder: ids,
+      });
+      assert.equal(move.status, 200);
+      assert.deepEqual(await read(false), updated);
+      f.state.eligible = false;
+      assert.deepEqual(await read(false), updated.slice(2));
+    } finally {
+      f.close();
+    }
+  });
+}
