@@ -893,3 +893,48 @@ for (const base of ["", "/showcase"]) {
     }
   });
 }
+
+test("the picker distinguishes matching titles and offers only approved originals", async () => {
+  const f = fixture();
+  try {
+    const path =
+      "/showcase/owner?source=" + encodeURIComponent(JSON.stringify(a));
+    f.state.mutate = (reply) =>
+      reply.items
+        ? {
+            ...reply,
+            items: [
+              reply.items[0],
+              { ...f.item(a, "other"), description: "<b>other ferry</b>" },
+            ],
+          }
+        : reply;
+    const html = await (await f.request(path)).text();
+    assert.match(html, /1\. Fictional Trail/);
+    assert.match(html, /2\. Fictional Trail/);
+    assert.ok(
+      html.includes('href="/guestbook/r/' + a.resource + '/c/1/item/other"'),
+    );
+    assert.ok(
+      html.includes(
+        'src="' + providerOrigin + "/r/" + a.resource + '/media/other"',
+      ),
+    );
+    assert.ok(html.includes("&lt;b&gt;other ferry&lt;/b&gt;"));
+    assert.doesNotMatch(
+      await (await f.request(path, undefined, false)).text(),
+      /Fictional Trail|media\/other/,
+    );
+    f.state.eligible = false;
+    assert.doesNotMatch(
+      await (await f.request(path)).text(),
+      /Feature publicly|media\/other/,
+    );
+    f.state.mutate = (reply) => (reply.items ? { ...reply, items: [] } : reply);
+    const empty = await (await f.request(path)).text();
+    assert.match(empty, /No approved moments yet/);
+    assert.doesNotMatch(empty, /Feature publicly/);
+  } finally {
+    f.close();
+  }
+});

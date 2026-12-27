@@ -142,6 +142,26 @@ if (cards) {
         if (!entry)
             continue;
         watch(entry, id === "manual" ? ["title", "description", "url"] : ["item"]);
+        if (id === "feature") {
+            const select = entry.querySelector("select[name=item]");
+            const preview = entry.querySelector("[data-moment-preview]");
+            const moments = entry.querySelectorAll("template[data-moment]");
+            const showSelection = () => {
+                preview.replaceChildren();
+                const moment = moments[select.selectedIndex - 1];
+                if (!moment)
+                    return;
+                const content = moment.content.cloneNode(true);
+                const photo = content.querySelector("img");
+                photo.addEventListener("error", () => {
+                    photo.replaceWith("Image unavailable. Check the original before featuring this moment.");
+                });
+                preview.append(content);
+            };
+            select.addEventListener("change", showSelection);
+            entry.addEventListener("reset", () => preview.replaceChildren());
+            showSelection();
+        }
         const matchesSource = (value, raw) => {
             try {
                 const chosen = record(JSON.parse(raw)), actual = record(value);

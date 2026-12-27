@@ -25,6 +25,10 @@ export const curatorStyle = `
   .curator-guide {gap:14px;margin-block:12px}
   .curator-guide img {flex:none;width:48px;height:48px}
   .curator-guide p {margin:0}
+  [data-moment-preview] figure {display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:16px 0}
+  [data-moment-preview] img {width:min(100%,20rem);height:auto;max-height:22rem;object-fit:contain;border-radius:8px}
+  [data-moment-preview] figcaption {flex:1 1 14rem;overflow-wrap:anywhere}
+  [data-moment-preview] a {display:block;padding:12px 0;text-decoration:underline;text-underline-offset:3px}
   .heading-check {margin:16px 0 24px}
   .heading-check summary {font-weight:600;cursor:pointer;min-height:44px;padding-block:10px}
   .heading-check>div {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
