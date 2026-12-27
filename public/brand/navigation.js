@@ -80,7 +80,13 @@ if (gallerySearch) {
             const url = new URL(value);
             if (url.username || url.password)
                 return;
-            return url.origin + url.pathname;
+            const path = url.origin + url.pathname;
+            if (path === "https://www.youtube.com/playlist") {
+                const lists = url.searchParams.getAll("list");
+                if (lists.length === 1 && /^[a-zA-Z0-9_-]+$/.test(lists[0]))
+                    return path + "?list=" + lists[0];
+            }
+            return path;
         }
         catch {
             return;
@@ -119,6 +125,15 @@ if (gallerySearch) {
     const saved = window.history?.state?.showcaseFilter;
     if (typeof saved?.query === "string")
         gallerySearch.value = saved.query;
+    // A playlist identifies a particular public card. Restore only from the
+    // current page so a removed link cannot be recovered from history.
+    if (typeof saved?.card === "string") {
+        const href = items
+            .find((item) => item.dataset.galleryId === saved.card)
+            ?.querySelector("a.creator-link")?.href;
+        if (href && destination(href)?.includes("?list="))
+            gallerySearch.value = href;
+    }
     if (type && (saved?.kind === "photo" || saved?.kind === "link"))
         type.value = saved.kind;
     const remember = () => {
@@ -132,7 +147,15 @@ if (gallerySearch) {
                 ? (destination(typed) ?? "")
                 : typed;
             const kind = type?.value || "";
-            if (query || kind)
+            if (query.includes("?list=") && /^https?:/i.test(typed.trim())) {
+                const card = items.find((item) => item.querySelector("a.creator-link")?.href ===
+                    query)?.dataset.galleryId;
+                if (card || kind)
+                    next.showcaseFilter = { card, kind };
+                else
+                    delete next.showcaseFilter;
+            }
+            else if (query || kind)
                 next.showcaseFilter = { query, kind };
             else
                 delete next.showcaseFilter;

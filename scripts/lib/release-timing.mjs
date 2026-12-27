@@ -22,6 +22,7 @@ import { join } from "node:path";
 export const RECEIPT_SCHEMA = "release-timing/v1";
 export const TARGET_MS = 180_000;
 export const LIMIT_MS = 300_000;
+export const COMPOSER_LIMIT_MS = 120_000;
 export const ALERT_LABEL = "delivery-sla";
 export const MARKER_PREFIX = "delivery-sla:";
 const FIRST_EDIT_BOTTLENECK = "first-edit to exact live identity";
@@ -44,16 +45,19 @@ const SECRET_VALUE = [
 ];
 
 /** True only when the duration is strictly under five minutes. */
-export function isWithinLimit(durationMs) {
-  return Number.isFinite(durationMs) && durationMs < LIMIT_MS;
+export function isWithinLimit(durationMs, limitMs = LIMIT_MS) {
+  return Number.isFinite(durationMs) && durationMs < limitMs;
 }
 
-/** Classify a completed routine release. 300,000 ms is a breach. */
-export function classifyDuration(durationMs, { failed = false } = {}) {
+/** Classify a completed routine release. The exact limit is a breach. */
+export function classifyDuration(
+  durationMs,
+  { failed = false, limitMs = LIMIT_MS } = {},
+) {
   if (failed) return "failed";
   if (!Number.isFinite(durationMs) || durationMs < 0)
     return "measurement-unavailable";
-  return durationMs < LIMIT_MS ? "passed" : "over-budget";
+  return durationMs < limitMs ? "passed" : "over-budget";
 }
 
 function parseFirstEditAt(value) {
@@ -228,7 +232,7 @@ export function createGitHubAdapter({
             "create",
             ALERT_LABEL,
             "--description",
-            "Routine release exceeded the 300s delivery limit",
+            "Routine release exceeded its delivery limit",
             "--color",
             "D93F0B",
           ]);
@@ -288,8 +292,8 @@ function issueBody({
     .join("\n");
   const timing =
     firstEditMs === null
-      ? "Routine release exceeded the 300s delivery limit"
-      : "First edit → exact live identity reached the 300s delivery limit";
+      ? `Routine release exceeded the ${receipt.limitMs / 1000}s delivery limit`
+      : `First edit → exact live identity reached the ${receipt.limitMs / 1000}s delivery limit`;
   const firstEditRow =
     firstEditMs === null
       ? ""
@@ -314,7 +318,7 @@ to finish; do not kill an upload or migration mid-flight to satisfy the clock.
 | Source | \`${receipt.sha}\` |
 | Run | \`${receipt.runId}\` |
 | Status | **${receipt.status}** |
-| Guard total | ${(receipt.totalMs / 1000).toFixed(1)}s (limit 300.0s, target 180.0s) |
+| Guard total | ${(receipt.totalMs / 1000).toFixed(1)}s (limit ${receipt.limitMs / 1000}s, target ${receipt.targetMs / 1000}s) |
 ${firstEditRow}| Timing category | ${bottleneck} |
 | Observed | ${iso(now)} |
 
@@ -551,7 +555,7 @@ export function createReleaseRun({
       title:
         firstEditMs === null
           ? alertTitle(bottleneck)
-          : `[DELIVERY SLA] ${repo} · First edit → exact live identity reached the 300s limit`,
+          : `[DELIVERY SLA] ${repo} · First edit → exact live identity reached the ${limitMs / 1000}s limit`,
       body: issueBody({
         receipt: completedReceipt ?? snapshot("over-budget"),
         fingerprint,
@@ -611,7 +615,7 @@ export function createReleaseRun({
   };
 
   const alertTitle = (bottleneck = bottleneckStage()) =>
-    `[DELIVERY SLA] ${repo} · Routine release exceeded 300s — ${bottleneck}`;
+    `[DELIVERY SLA] ${repo} · Routine release exceeded ${limitMs / 1000}s — ${bottleneck}`;
 
   const snapshot = (status = "running") => {
     const measured = stages.reduce(
@@ -739,7 +743,7 @@ export function createReleaseRun({
           ? "incomplete"
           : !liveRevision
             ? "unverified"
-            : classifyDuration(elapsed);
+            : classifyDuration(elapsed, { limitMs });
       notes.slowestStage = bottleneckStage();
       notes.coverage =
         notes.coverage ??
@@ -834,7 +838,7 @@ export function createReleaseRun({
 export function findStuckRuns({
   receiptDir = ".release/timing",
   now = new Date(),
-  limitMs = LIMIT_MS,
+  limitMs,
 } = {}) {
   if (!existsSync(receiptDir)) return [];
   const stuck = [];
@@ -851,7 +855,10 @@ export function findStuckRuns({
       continue;
     if (existsSync(join(receiptDir, "reported-" + name))) continue;
     const ageMs = now.getTime() - new Date(receipt.startedAt).getTime();
-    if (Number.isFinite(ageMs) && ageMs >= limitMs)
+    if (
+      Number.isFinite(ageMs) &&
+      ageMs >= (limitMs ?? receipt.limitMs ?? LIMIT_MS)
+    )
       stuck.push({ ...receipt, ageMs });
   }
   return stuck;
@@ -873,7 +880,7 @@ export async function reportStuckRun({
   const payload = {
     title: `[DELIVERY SLA] ${stuck.repo} · Release run did not finish — ${stuck.releasePath}`,
     body: `<!-- ${MARKER_PREFIX}${fingerprint} -->
-## Release run did not finish within 300s
+## Release run did not finish within ${(stuck.limitMs ?? LIMIT_MS) / 1000}s
 
 | Field | Value |
 |---|---|

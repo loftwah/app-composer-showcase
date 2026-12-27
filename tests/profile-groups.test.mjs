@@ -185,6 +185,18 @@ test("actual gallery filter counts unique cards across featured and category vie
   address.search.value="https://name:pass@example.test/mix";
   address.handlers.input();
   assert.equal(history.state.showcaseFilter,undefined);
+  const lists = ["alpha","beta"].map(galleryId=>({
+    dataset:{galleryId,kind:"link"},textContent:"Music",
+    querySelector(selector){return selector==="a.creator-link"?{href:"https://www.youtube.com/playlist?list="+galleryId}:null},
+  }));
+  const playlist = mountGallery(lists, history);
+  playlist.search.value="https://www.youtube.com/playlist?list=beta&tracking=private#place";
+  playlist.handlers.input();
+  assert.deepEqual(lists.map(item=>item.hidden),[true,false]);
+  assert.equal(history.state.showcaseFilter.card,"beta");
+  assert.doesNotMatch(JSON.stringify(history.state),/private|place|list=/);
+  assert.equal(mountGallery(lists,history).search.value,"https://www.youtube.com/playlist?list=beta");
+  assert.equal(mountGallery(lists.slice(0,1),history).search.value,"");
   const profile = mountGallery([
     // The same card renders in Featured and again under Games.
     { textContent: "Fictional game", dataset: { galleryId: "one", kind: "link" } },

@@ -1,4 +1,5 @@
 import {
+  COMPOSER_LIMIT_MS,
   createGitHubAdapter,
   createReleaseRun,
 } from "./lib/release-timing.mjs";
@@ -145,6 +146,8 @@ const release = createReleaseRun({
   releasePath: "scripts/deploy.mjs",
   kind: "worker-production",
   receiptDir: owner ? ".release/owner-timing" : ".release/timing",
+  targetMs: COMPOSER_LIMIT_MS,
+  limitMs: COMPOSER_LIMIT_MS,
   firstEditAt: process.env.SHOWCASE_FIRST_EDIT_AT,
   github: owner ? null : createGitHubAdapter({ repo }),
 });

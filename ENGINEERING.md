@@ -44,7 +44,7 @@ The mounted app has its own release path.
 One monotonic clock covers qualification, Worker packaging, source recheck,
 forward migrations, upload, exact public revision and the sharing card. The private
 `.release/timing/receipt-<runId>.json` records each stage and the slowest stage.
-The target is 180 seconds. At 300 seconds the run breaches the limit. A slow
+Set SHOWCASE_FIRST_EDIT_AT to the UTC time of the first edit. Routine releases must finish in under 120 seconds. A slow
 verified deployment keeps serving and the receipt records the missed target.
 A missing or mismatched revision cannot pass.
 

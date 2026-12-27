@@ -977,3 +977,17 @@ test("a cancelled run stays incomplete and a fresh release keeps its slowest sta
     /verified live identity/,
   );
 });
+
+test("the maintained site reports a breach at exactly two minutes", async (t) => {
+  const clock = fakeClock();
+  const github = fakeGitHub();
+  const run = runFor(ownedDir(t), clock, github, {
+    limitMs: 120000,
+    targetMs: 120000,
+  });
+  await run.stage("qualification", async () => clock.advance(120000));
+  const receipt = await run.finish({ liveRevision: SHA });
+  assert.equal(receipt.status, "over-budget");
+  assert.match(github.issues[0].title, /exceeded 120s/);
+  assert.match(github.issues[0].body, /limit 120s/);
+});
