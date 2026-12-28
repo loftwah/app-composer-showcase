@@ -1,5 +1,6 @@
 // The destination remains authoritative for identity, artwork publication,
 // invitations and provider access. The file never supplies an endpoint.
+import { identityFields } from "./profile-identity.ts";
 import { safeURL } from "./common.ts";
 import {
   decoration,
@@ -240,7 +241,14 @@ export async function prepareRestore(
     "Export a complete version 1 collection with all profile settings.",
   );
 
-  const settings = Object.fromEntries(fields.map((k) => [k, safe[k] ?? ""]));
+  const settings = Object.fromEntries(
+    [
+      ...fields,
+      ...Object.keys(identityFields).filter(
+        (k) => Object.hasOwn(safe, k) || Object.hasOwn(current.config, k),
+      ),
+    ].map((k) => [k, safe[k] ?? ""]),
+  );
   // Adoption or withdrawal of a checked card always uses the separate media workflow.
   if (
     current.config._shareCard ||
@@ -400,8 +408,8 @@ export async function prepareRestore(
       style: c.presentation[v.id] ?? defaultDecoration,
     }));
   const changes = [
-    ...fields
-      .filter((k) => next.config[k] !== current.config[k])
+    ...[...fields, ...Object.keys(identityFields)]
+      .filter((k) => (next.config[k] ?? "") !== (current.config[k] ?? ""))
       .map((k) => ({
         kind: "Profile",
         label: k,

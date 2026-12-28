@@ -1,6 +1,7 @@
 // MIT. App-owned profile documents behind a narrow, server-to-server bridge.
 // Membership/authentication are Composer's responsibility; stable ownership and
 // every app resource comparison are enforced again here. No browser actor path.
+import { identityFields, publicIdentity } from "./profile-identity.ts";
 import { prepareRestore, coverage } from "./collection-restore.ts";
 import { json, error, readJSON, html, escape, safeURL } from "./common.ts";
 import {
@@ -278,6 +279,7 @@ function safeConfig(
     "theme",
     "layout",
     "bluesky",
+    ...Object.keys(identityFields),
     ...profileFields.map((field) => field.key),
   ]);
   return profileConfiguration({ ...current, ...value }, current);
@@ -290,7 +292,20 @@ function normalHandle(value: unknown) {
     );
   return handle;
 }
-async function publicDocument(doc: Document): Promise<Document> {
+function listed(row: Row) {
+  try {
+    return Boolean(
+      row.published &&
+      JSON.parse(JSON.parse(row.published).settings.config)._directory === true,
+    );
+  } catch {
+    return false;
+  }
+}
+async function publicDocument(
+  doc: Document,
+  directory = false,
+): Promise<Document> {
   const copy = structuredClone(doc),
     db = settingsView(copy);
   copy.cards = copy.cards.filter((card) => card.status === "published");
@@ -307,7 +322,8 @@ async function publicDocument(doc: Document): Promise<Document> {
   tags.items = tags.items.filter((item) => item.status === "published");
   copy.settings = {
     config: JSON.stringify({
-      ...profileConfiguration(config(copy)),
+      ...publicIdentity(profileConfiguration(config(copy))),
+      ...(directory ? { _directory: true } : {}),
       ...publicShareCardMetadata(config(copy)),
     }),
     "profile-achievements-v1": JSON.stringify(achievements),
@@ -342,8 +358,9 @@ async function privateReply(
     visibility: row.visibility,
     publishedRevision: row.published_revision,
     publicURL,
+    listed: row.visibility === "published" && listed(row),
     hasUnpublishedChanges:
-      row.published !== JSON.stringify(await publicDocument(doc)),
+      row.published !== JSON.stringify(await publicDocument(doc, listed(row))),
     draft: {
       config: profileConfiguration(publicConfig),
       cards: doc.cards,
@@ -774,8 +791,18 @@ export async function memberProfileBridge(
     const publish = operation === "publish",
       hide = operation === "hide",
       handle = publish ? normalHandle(config(doc).handle) : row.handle;
+    let directory = false;
+    if (publish && b.command !== undefined) {
+      const options = object(b.command);
+      keys(options, ["listInDirectory"]);
+      if (typeof options.listInDirectory !== "boolean")
+        throw new ProfileError(
+          "Choose whether this publication joins the directory.",
+        );
+      directory = options.listInDirectory;
+    }
     const published = publish
-      ? JSON.stringify(await publicDocument(doc))
+      ? JSON.stringify(await publicDocument(doc, directory))
       : row.published;
     // Read-only settings review stays read-only, including its outer revision.
     if (
@@ -851,6 +878,37 @@ export async function publicMemberProfile(
       status: 405,
       headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" },
     });
+  if (path === "/directory/") {
+    const after = new URL(req.url).searchParams.get("after") || "";
+    if (after && !/^[a-z0-9][a-z0-9._-]{0,39}$/.test(after))
+      return error("Choose a valid directory page.", 400);
+    // Select only handles and public names. No member list, draft fields or account IDs.
+    const { results } = await env.DB.prepare(
+      `SELECT handle,json_extract(json_extract(published,'$.settings.config'),'$.title') AS title
+      FROM member_profiles WHERE visibility='published' AND handle>? AND
+      CASE WHEN json_valid(published) THEN CASE WHEN json_valid(json_extract(published,'$.settings.config')) THEN
+       json_type(json_extract(published,'$.settings.config'),'$._directory')='true' END END
+      ORDER BY handle LIMIT 41`,
+    )
+      .bind(after)
+      .all<{ handle: string; title: string }>();
+    const entries = results.slice(0, 40);
+    const body = `<h1>Creator directory</h1><p>These creators chose to list their published profiles.</p>${entries.length ? `<ul>${entries.map(({ handle, title }) => `<li><a href="${base}/p/${encodeURIComponent(handle)}/">${escape(title)} · @${escape(handle)}</a></li>`).join("")}</ul>` : "<p>No more profiles on this page.</p>"}${results.length > 40 ? `<a href="?after=${encodeURIComponent(entries[39].handle)}">Next creators</a>` : ""}${after ? '<a href="?">Start over</a>' : ""}`;
+    const response = html(
+      "Creator directory",
+      body,
+      base,
+      "showcase",
+      "system",
+      "Creators who chose to list their profiles.",
+      env.PUBLIC_ORIGIN,
+      path,
+    );
+    response.headers.set("Cache-Control", "no-store");
+    return req.method === "HEAD"
+      ? new Response(null, { headers: response.headers })
+      : response;
+  }
   const match =
     /^\/p\/([a-z0-9][a-z0-9._-]{0,39})\/(api\/profile|brand\/generated\/profile-[a-f0-9]{64}\.png)?$/.exec(
       path,
@@ -867,7 +925,7 @@ export async function publicMemberProfile(
     image = card._shareCard?.image,
     db = settingsView(doc),
     profile: Record<string, unknown> = {
-      ...profileConfiguration(config(doc)),
+      ...publicIdentity(profileConfiguration(config(doc))),
       ...card,
     };
   if (match[2]?.startsWith("brand/"))
@@ -947,6 +1005,8 @@ export async function publicMemberProfile(
       { status: response.status, headers: response.headers },
     );
   }
+  if (config(doc)._directory !== true)
+    response.headers.set("X-Robots-Tag", "noindex");
   response.headers.set("Cache-Control", "no-store");
   return req.method === "HEAD"
     ? new Response(null, { headers: response.headers })

@@ -286,3 +286,23 @@ test('visitor totals count resolved contributions and links, never private or wi
   assert.match(await page(),/class="collection-note">9 links</);
  }finally{f.sqlite.close();}
 });
+
+test('two owner tabs cannot republish a social address hidden after their original review',async()=>{
+ const f=fixture();
+ try{
+  const read=async()=> (await (await f.request('/api/export')).json()).coverage.identityRevision;
+  const x="https://x.com/fictional";
+  const original=await read();
+  const initial={...cfg,x,layout:"profile",socialOrder:"github,x",expectedIdentity:original};
+  assert.equal((await f.request("/api/config",initial)).status,200);
+  const expectedIdentity=await read();
+  const browser=await (await f.request("/owner")).text();
+  assert(browser.includes('data-identity-revision="'+expectedIdentity+'"'));
+  const saved={...initial,expectedIdentity};
+  assert.equal((await f.request("/api/config",{...saved,socialOrder:"github"})).status,200);
+  assert.equal((await f.request("/api/config",{...saved,intro:"Unrelated edit"})).status,409);
+  assert.equal((await f.request("/api/config",{...saved,expectedIdentity:undefined})).status,409);
+  const html=await (await f.request("/",null,false)).text();
+  assert(!html.includes(x)&&!html.includes("Unrelated edit"));
+ }finally{f.sqlite.close()}
+});
