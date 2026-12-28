@@ -155,3 +155,15 @@ bridge uses the existing EmDash account authority and current Composer grants;
 standalone owner credentials do not create member access. Existing root content,
 URLs, artwork and settings stay intact. Apply forward migration `0003` before
 release. [Commands, ownership, publisher hand-off and non-destructive recovery](docs/member-profiles.md).
+
+### Restore a collection
+
+Save a private export before changing an existing collection. Use **Restore a collection** in the owner editor or an invited profile with editing and export access. Review sends the file to the selected Linkarooie installation. The limit is 1 MB. A member restore changes the private draft only. Applying a standalone owner restore changes the live collection immediately.
+
+- **Merge** keeps saved settings, existing order and matching IDs. It appends new links, tags and milestones in file order. **Replace** uses the file’s profile and entries. Missing items are removed. Review visibility and removals before applying.
+- A version 1 collection contains the profile, manual links, selected groups and pins, tags, milestones, and source references. Cards keep their IDs. Invited profiles require UUIDs. Restoring leaves membership, the profile resource, publication history, access and invitation settings alone. A settings-only file still belongs in **Move basic profile settings**.
+- The coverage section names the source revision and software licence. Content rights stay with each owner. Portraits, banners and social images are addresses, without image bytes. Keep originals separately. New local card approvals retain their preset and image checksum. Existing approvals stay at the destination. Use Launch Kit and the profile card controls for a new approval.
+- Connect a scoped Guestbook on the destination first. The review and save both check current eligibility. An unavailable reference blocks a save until you connect the right source or explicitly omit it. Linkarooie rebuilds references without importing photo bytes, captions or approval from the file.
+- If the saved collection or source changed, reopen it and review again. After an interrupted save, check the saved items before retrying. A backup can be reviewed as a replacement. No automatic undo runs.
+
+For isolated checks, run `pnpm check` and then `PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node tests/collection-restore.browser.mjs`. The browser fixture uses fictional SQLite collections and intercepts every request locally.
