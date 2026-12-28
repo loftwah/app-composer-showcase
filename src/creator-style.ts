@@ -170,6 +170,7 @@ main:has(> #manual) > h1 { overflow-wrap: anywhere; }
       background: color-mix(in srgb, var(--highlight) 20%, var(--panel));
     }
     @media (max-width:1059px) { .creator-browse { margin-top: 18px; } }
+    .creator-section:focus-visible { outline: 2px solid var(--highlight); outline-offset: 4px; }
     .creator-jump { padding: 12px 0 22px; gap: 4px 18px; }
     .creator-jump a { background: none; padding: 8px 0; font-weight: 650; }
     .creator-jump a:is(:hover,:focus-visible) { color: var(--highlight); text-decoration: underline; text-underline-offset: .35em; }
@@ -194,9 +195,13 @@ main:has(> #manual) > h1 { overflow-wrap: anywhere; }
       main .creator-jump { padding-top: 10px; }
     }
     @media (max-width: 919px) {
-      .creator-hero .creator-banner { aspect-ratio: 2.6; }
+      .creator-hero .creator-banner { aspect-ratio: 3; }
+      :root[data-theme] .creator-hero .creator-identity { gap: 8px 12px; }
+      :root[data-theme] .creator-jump { display:flex; flex-wrap:wrap; gap: 4px; padding-block: 8px; }
+      :root[data-theme] .creator-jump a { min-height:44px; padding: 4px 8px; }
+      :root[data-theme] .creator-hero .profile-share button { min-height: 44px; }
       .creator-hero .creator-identity { padding-top: 14px; }
-      .creator-jump { display: flex; flex-wrap: wrap; gap: 6px; justify-content: start; padding-block: 18px; }
+      .creator-jump { justify-content: start; }
       .creator-jump a { min-height: 44px; padding: 8px 12px; background: var(--panel); border-radius: 9px; }
       .creator-section .creator-pick { padding: 14px; }
     }
