@@ -1,3 +1,4 @@
+import { setupRestore } from "./collection-restore.js";
 import { setupShareCard } from "./share-card-studio.js";
 import {
   field,
@@ -80,7 +81,7 @@ if (cards) {
     const controls = new Map(
       [
         ...document.querySelectorAll<HTMLElement>(
-          "#cards,#manual,#feature,#achievement-studio,#tag-studio,#profile-portability,#share-card-studio,#config",
+          "#restore-collection,#cards,#manual,#feature,#achievement-studio,#tag-studio,#profile-portability,#share-card-studio,#config",
         ),
       ]
         .flatMap((container) => [
@@ -156,6 +157,7 @@ if (cards) {
     },
     true,
   );
+  setupRestore({ lock, request }, () => draftChecks.some((check) => check()));
   setupAchievements({ base, watch, lock, request, isBusy: () => busy });
   setupTags({ base, watch, lock, request, isBusy: () => busy });
   setupShareCard({

@@ -1,4 +1,5 @@
 // Generated from checked TypeScript; edit src/browser or src/publisher.mts. MIT.
+import { setupRestore } from "./collection-restore.js";
 import { setupShareCard } from "./share-card-studio.js";
 import { field, failure, record, } from "./studio-dom.js";
 import { setupAchievements } from "./achievements-studio.js";
@@ -62,7 +63,7 @@ if (cards) {
             return null;
         }
         const controls = new Map([
-            ...document.querySelectorAll("#cards,#manual,#feature,#achievement-studio,#tag-studio,#profile-portability,#share-card-studio,#config"),
+            ...document.querySelectorAll("#restore-collection,#cards,#manual,#feature,#achievement-studio,#tag-studio,#profile-portability,#share-card-studio,#config"),
         ]
             .flatMap((container) => [
             ...container.querySelectorAll("button,input,textarea,select"),
@@ -120,6 +121,7 @@ if (cards) {
             event.stopImmediatePropagation();
         }
     }, true);
+    setupRestore({ lock, request }, () => draftChecks.some((check) => check()));
     setupAchievements({ base, watch, lock, request, isBusy: () => busy });
     setupTags({ base, watch, lock, request, isBusy: () => busy });
     setupShareCard({

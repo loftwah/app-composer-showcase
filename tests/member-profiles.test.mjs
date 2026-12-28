@@ -723,7 +723,41 @@ test("published source references obey next-request Guestbook revocation and pri
       ).status,
       400,
     );
+    const linked = (
+      await f.call("account-A", "export", { resource: a.resource })
+    ).body;
+    linked.config.title = "Restored title";
+    const recover = {
+      file: linked,
+      mode: "replace",
+      action: "review",
+      omitUnavailable: false,
+    };
+    const draft = (
+      await f.update("account-A", a, "restore-collection", recover)
+    ).body.result;
+    assert.equal(draft.ready, true);
+    assert.doesNotMatch(
+      JSON.stringify(draft),
+      /Source-controlled postcard|Only while approved/,
+    );
+    const foreign = (await f.call("account-B", "create")).body;
+    const other = (
+      await f.update("account-B", foreign, "restore-collection", recover)
+    ).body.result;
+    assert.equal(other.ready, false);
+    assert.equal(other.held.length, 1);
     eligible = false;
+    assert.equal(
+      (
+        await f.update("account-A", a, "restore-collection", {
+          ...recover,
+          action: "apply",
+          expected: draft.token,
+        })
+      ).status,
+      409,
+    );
     markup = await (await read()).text();
     assert.doesNotMatch(
       markup,
@@ -739,8 +773,175 @@ test("published source references obey next-request Guestbook revocation and pri
     );
     assert.equal(
       f.sqlite.prepare("SELECT COUNT(*) n FROM member_profiles").get().n,
-      1,
+      2,
     );
+  } finally {
+    f.close();
+  }
+});
+
+test("portable collection reconstructs two isolated drafts, keeps IDs, handles conflicts and leaves the old publication intact", async () => {
+  const f = fixture();
+  try {
+    let a = (await f.call("A", "create")).body,
+      b = (await f.call("B", "create")).body;
+    a = (await f.update("A", a, "config", config("Fictional author", "author")))
+      .body;
+    b = (await f.update("B", b, "config", config("Previous name", "previous")))
+      .body;
+    b = (await f.update("B", b, "publish")).body;
+    a = (
+      await f.update("A", a, "cards", {
+        action: "create",
+        title: "Trail",
+        url: "https://trail.example/",
+        status: "hidden",
+      })
+    ).body;
+    a = (
+      await f.update("A", a, "presentation", {
+        id: a.draft.cards[0].id,
+        icon: "book",
+        group: "Writing",
+        pinned: true,
+      })
+    ).body;
+    a = (
+      await f.update("A", a, "achievements", {
+        action: "create",
+        expectedRevision: 0,
+        item: {
+          title: "Small grant",
+          description: "First year",
+          date: "2025",
+          url: "",
+          icon: "star",
+          status: "draft",
+        },
+      })
+    ).body;
+    a = (
+      await f.update("A", a, "tags", {
+        action: "create",
+        expectedRevision: 0,
+        item: {
+          label: "History",
+          description: "About local places",
+          citationLabel: "Library",
+          citationURL: "https://library.example/",
+          relatedLabel: "",
+          relatedURL: "",
+          status: "draft",
+        },
+      })
+    ).body;
+    const file = (await f.call("A", "export", { resource: a.resource })).body;
+    const review = {
+      action: "review",
+      file,
+      mode: "replace",
+      omitUnavailable: false,
+    };
+    const run = (profile, command) =>
+      f.update("B", profile, "restore-collection", command);
+    assert.equal((await run(a, review)).status, 404);
+    let result = await run(b, review);
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.equal(result.body.revision, b.revision);
+    assert.equal(result.body.result.tags, 1);
+    assert.equal(result.body.result.milestones, 1);
+    const apply = {
+      ...review,
+      action: "apply",
+      expected: result.body.result.token,
+    };
+    assert.equal((await run(b, { ...apply, mode: "merge" })).status, 409);
+    const forged = structuredClone(file);
+    forged.cards[0].url = "javascript:alert(1)";
+    assert.equal((await run(b, { ...review, file: forged })).status, 400);
+    const edit = (
+      await f.update("B", b, "config", { title: "Concurrent edit" })
+    ).body;
+    assert.equal((await run(b, apply)).status, 409);
+    assert.equal((await run(edit, apply)).status, 409);
+    result = await run(edit, review);
+    const saved = await run(edit, {
+      ...apply,
+      expected: result.body.result.token,
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const restored = saved.body;
+    assert.equal(restored.resource, b.resource);
+    assert.equal(restored.publishedRevision, b.publishedRevision);
+    for (const key of ["cards", "presentation", "config"])
+      assert.deepEqual(restored.draft[key], a.draft[key]);
+    for (const key of ["tags", "achievements"])
+      assert.deepEqual(restored.draft[key].items, a.draft[key].items);
+    const existing = await publicMemberProfile(
+      new Request(origin + "/p/previous/"),
+      f.env,
+      "",
+      "/p/previous/",
+    );
+    assert.match(await existing.text(), /Previous name/);
+    const merged = await run(restored, { ...review, mode: "merge" });
+    assert.equal(merged.body.result.retained.length, 3);
+    assert.equal(merged.body.result.ready, false);
+    assert.equal((await f.call("A", "read")).body.revision, a.revision);
+  } finally {
+    f.close();
+  }
+});
+
+test("full-sized creator collection binds review to grant revisions and accepts a fresh scope only after review", async () => {
+  const f = fixture();
+  try {
+    const user = "large-user",
+      empty = (await f.call(user, "create")).body;
+    const file = (await f.call(user, "export", { resource: empty.resource }))
+      .body;
+    assert.equal(file.coverage.mediaIncluded, false);
+    file.cards = Array.from({ length: 64 }, (_, i) => ({
+      id: crypto.randomUUID(),
+      title: "t".repeat(100),
+      description: "本".repeat(240),
+      url: "https://example.org/" + i + "a".repeat(2010),
+      position: i,
+      provider: null,
+      item_id: null,
+      status: "hidden",
+    }));
+    file.presentation = Object.fromEntries(
+      file.cards.map((c) => [
+        c.id,
+        { icon: "book", pinned: false, group: "Writing" },
+      ]),
+    );
+    assert(Buffer.byteLength(JSON.stringify(file)) > 192 * 1024);
+    const run = (scope, expected) =>
+      f.call(
+        user,
+        "restore-collection",
+        {
+          resource: empty.resource,
+          expectedRevision: empty.revision,
+          command: {
+            action: expected ? "apply" : "review",
+            mode: "replace",
+            file,
+            omitUnavailable: false,
+            ...(expected ? { expected } : {}),
+          },
+        },
+        { headers: { "X-Composer-Restore-Scope": scope } },
+      );
+    const r = await run("old");
+    assert.equal(r.status, 200, r.body.error);
+    assert.equal((await run("new", r.body.result.token)).status, 409);
+    const fresh = await run("new");
+    const save = await run("new", fresh.body.result.token);
+    assert.equal(save.status, 200, save.body.error);
+    assert.equal(save.body.draft.cards.length, 64);
   } finally {
     f.close();
   }

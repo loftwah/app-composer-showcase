@@ -1,3 +1,5 @@
+import { restoreOwner } from "./owner-restore.ts";
+import { RestoreError,coverage } from "./collection-restore.ts";
 import { curatorHeading, guide } from "./curator.ts";
 import {memberProfileBridge,publicMemberProfile} from "./member-profiles.ts";
 import {changeUsageSettings,countsAsProfileOpen,publicUsageProof,readUsageSettings,recordProfileOpen,recordUsageAction,usageDefinition,usageReport,usageWindows,UsageError} from './usage.ts';
@@ -200,6 +202,13 @@ const app = {
         if(req.headers.get('Origin')!==u.origin&&!req.headers.get('Authorization'))return error('Write origin is not authorised',403);
         try{return json(await changeShareCard(env,await readJSON(req,16384),defaults,base));}
         catch(failure){if(failure instanceof ShareCardError)return error(failure.message,failure.status);throw failure;}
+      }
+      if(path==='/api/restore-collection'){
+        if(req.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST','Cache-Control':'no-store'}});
+        if(!owner)return error('Owner sign-in required',401);
+        if(req.headers.get('Origin')!==u.origin&&!req.headers.get('Authorization'))return error('Write origin is not authorised',403);
+        try{return json(await restoreOwner(env,await readJSON(req,1048576),defaults,u.origin+base));}
+        catch(failure){return failure instanceof RestoreError?error(failure.message,failure.status):error('Check the exported file and saved collection. Reload before retrying.',400);}
       }
       if(path==='/api/profile-settings'){
         if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, POST','Cache-Control':'no-store'}});
@@ -410,9 +419,11 @@ const app = {
         const achievements=await readAchievements(env.DB).then(value=>({achievementCollection:value.collection})).catch(()=>({achievementCollection:null,achievementProblem:'review_required'}));
         const tags=await readTags(env.DB).then(value=>({tagCollection:value.collection})).catch(()=>({tagCollection:null,tagProblem:'review_required'}));
         const invitation=await readInvitationSetting(env.DB).then(value=>({guestbookInvitation:value})).catch(()=>({guestbookInvitation:null,guestbookInvitationProblem:'review_required'}));
+        const saved=await settings(env,defaults);
         return json({
           dataVersion: 1,
-          config: await settings(env, defaults),
+          config: saved,
+          coverage:coverage(saved,BUILD_SHA),
           presentationVersion:1,
           cards: decorateCards((await exportCards(env,(await env.DB.prepare("SELECT * FROM cards ORDER BY position,id").all()).results)).filter(card=>card!==null),await styles(env),false),
           ...achievements,

@@ -4,6 +4,7 @@
   "navigation.js": "public/brand/navigation.js",
   "creator-profile.js": "public/brand/creator-profile.js",
   "profile-tags.js": "public/brand/profile-tags.js",
+  "collection-restore.js": "public/brand/collection-restore.js",
   "collection-studio.js": "public/brand/collection-studio.js",
   "achievements-studio.js": "public/brand/achievements-studio.js",
   "tags-studio.js": "public/brand/tags-studio.js",

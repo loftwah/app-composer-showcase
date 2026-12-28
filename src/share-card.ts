@@ -20,6 +20,7 @@ type Image = {
   alt: string;
 };
 type SavedCard = {
+  preset?: { id: string; version: 1 };
   image: Image;
   sourceRevision: string;
   text: { name: string; handle: string; description: string };
@@ -245,6 +246,7 @@ export async function changeShareCard(
       };
     card = {
       image,
+      preset: { id: preset.id as string, version: 1 },
       sourceRevision: command.expectedRevision,
       text: text as SavedCard["text"],
     };

@@ -1,6 +1,7 @@
 // MIT. App-owned profile documents behind a narrow, server-to-server bridge.
 // Membership/authentication are Composer's responsibility; stable ownership and
 // every app resource comparison are enforced again here. No browser actor path.
+import { prepareRestore, coverage } from "./collection-restore.ts";
 import { json, error, readJSON, html, escape, safeURL } from "./common.ts";
 import {
   profileConfiguration,
@@ -547,7 +548,10 @@ export async function memberProfileBridge(
       409,
     );
   try {
-    const b = object(await readJSON(req, 192 * 1024));
+    const scope = req.headers.get("X-Composer-Restore-Scope");
+    const b = object(await readJSON(req, scope ? 1048576 : 192 * 1024));
+    if (scope && b.operation !== "restore-collection")
+      throw new ProfileError("Check the collection operation.");
     keys(b, [
       "version",
       "actor",
@@ -584,6 +588,7 @@ export async function memberProfileBridge(
         "invitation",
         "share-card",
         "profile-settings",
+        "restore-collection",
         "export",
         "publish",
         "hide",
@@ -634,6 +639,7 @@ export async function memberProfileBridge(
         ok: true,
         version: 1,
         format: "linkarooie.profile-collection",
+        coverage: coverage(config(doc), source),
         resource: row.id,
         config: profileConfiguration(config(doc)),
         cards: await Promise.all(
@@ -667,6 +673,47 @@ export async function memberProfileBridge(
         409,
       );
     let result: unknown;
+    if (operation === "restore-collection") {
+      const db = settingsView(doc);
+      const prepared = await prepareRestore(
+        env,
+        {
+          config: config(doc),
+          cards: doc.cards,
+          presentation: doc.presentation,
+          invitation: doc.invitation,
+          tags: (await readTags(db)).collection,
+          achievements: (await readAchievements(db)).collection,
+        },
+        b.command,
+        row.id,
+        [row.revision, source, req.headers.get("X-Composer-Restore-Scope")],
+        true,
+      );
+      if (!prepared.apply)
+        return json({
+          ok: true,
+          resource: row.id,
+          version: 1,
+          revision: row.revision,
+          result: prepared.review,
+        });
+      const { next } = prepared;
+      const checked = document(
+        JSON.stringify({
+          ...doc,
+          cards: next.cards,
+          presentation: next.presentation,
+          settings: {
+            config: JSON.stringify(next.config),
+            "profile-tags-v1": JSON.stringify(next.tags),
+            "profile-achievements-v1": JSON.stringify(next.achievements),
+          },
+        }),
+      );
+      Object.assign(doc, checked);
+      result = { restored: true };
+    }
     if (operation === "config")
       doc.settings.config = JSON.stringify({
         ...config(doc),
