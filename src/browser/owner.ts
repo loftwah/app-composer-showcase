@@ -73,7 +73,10 @@ config?.addEventListener("submit", async (event) => {
   status.textContent = "Saving configuration…";
   const submitted = Object.fromEntries(new FormData(config));
   try {
-    const result = await api("/api/config", submitted);
+    const result = await api("/api/config", {
+      ...submitted,
+      expectedIdentity: config.dataset.identityRevision,
+    });
     status.textContent = "Configuration saved.";
     delete config.dataset.saving;
     button.disabled = false;

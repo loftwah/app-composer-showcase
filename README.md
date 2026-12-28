@@ -167,3 +167,11 @@ Save a private export before changing an existing collection. Use **Restore a co
 - If the saved collection or source changed, reopen it and review again. After an interrupted save, check the saved items before retrying. A backup can be reviewed as a replacement. No automatic undo runs.
 
 For isolated checks, run `pnpm check` and then `PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node tests/collection-restore.browser.mjs`. The browser fixture uses fictional SQLite collections and intercepts every request locally.
+
+## Prepare identity details and pictures
+
+In Maestro Init, choose Linkarooie and open **Linkarooie identity and photos**. Download the optional identity file separately from the project draft. Review it in My apps or the operator editor. The full collection export remains the backup for the name, introduction, existing app settings, addresses and links.
+
+Use **Crop a portrait or banner on this device** to frame a local picture. Adjust the focus, describe the image and record permission to use it. Download both sizes. Keep the original and the private receipt. Publish only the intended PNG on your own host and compare its SHA-256 digest with the receipt. The editor checks the address and filename. It does not fetch or verify the hosted bytes. Keep the previous URL available so you can restore the earlier picture.
+
+[Read how publication and directory listing work](docs/member-profiles.md#let-people-find-a-profile) and [trace the source designs](docs/linkarooie-provenance.md).

@@ -1,6 +1,11 @@
 // Profile/link presentation adapted from Linkarooie 3's typed shape and Rails
 // pinning semantics. Values are data; no legacy modules, trackers or hidden DOM.
-export {profileFields,profileConfiguration} from '../public/brand/profile-settings-fields.mjs';
+import {profileConfiguration as basic} from '../public/brand/profile-settings-fields.mjs';
+import {identityFieldsFrom} from './profile-identity.ts';
+export {profileFields} from '../public/brand/profile-settings-fields.mjs';
+export function profileConfiguration(input:Record<string,unknown>,previous:Record<string,unknown>={}):Record<string,unknown>{
+ return {...basic(input,previous),...identityFieldsFrom(input)};
+}
 export const iconNames = ['link','book','code','music','video','game','heart','star'] as const;
 export type LinkIcon = typeof iconNames[number];
 export const groupNames=['Music','Games','Projects','Writing','Connect'] as const;

@@ -946,3 +946,129 @@ test("full-sized creator collection binds review to grant revisions and accepts 
     f.close();
   }
 });
+
+test("Only explicit publication lists a creator. Identity, selected socials and metadata follow the same snapshot", async () => {
+  const f = fixture();
+  try {
+    let a = (await f.call("A", "create")).body,
+      b = (await f.call("B", "create")).body;
+    const send = async (who, current, operation, command) => {
+      const response = await f.update(who, current, operation, command);
+      assert.equal(
+        response.status,
+        200,
+        JSON.stringify(response.body).slice(0, 150),
+      );
+      return response.body;
+    };
+    const get = (path) =>
+      publicMemberProfile(new Request(origin + path), f.env, "", path);
+    const directory = async () => (await get("/directory/")).text();
+    const fields = {
+      ...config("River", "river"),
+      bio: "Walk the long way home.",
+      theme: "system",
+      accent: "lagoon",
+      shareTitle: "River on foot",
+      shareDescription: "A field journal",
+      shareImage: "https://pictures.test/walk.png",
+      shareAlt: "A map of the river",
+      avatar: "https://pictures.test/avatar.png",
+      avatarAlt: "River in a red jacket",
+      banner: "https://pictures.test/banner.png",
+      bannerAlt: "Tracks by the river",
+      instagram: "https://www.instagram.com/river",
+      mastodon: "https://fediverse.test/@river",
+      customLabel: "Open <map>",
+      customLink: "https://example.test/location",
+      youtube: "https://youtu.be/trail",
+      socialOrder: "customLink,mastodon,youtube",
+    };
+    a = await send("A", a, "config", fields);
+    b = await send("B", b, "config", config("Moss", "moss"));
+    assert.doesNotMatch(await directory(), /@river|@moss/);
+    a = await send("A", a, "publish");
+    assert.equal(a.listed, false);
+    const publicPage = await get("/p/river/");
+    assert.equal(publicPage.headers.get("x-robots-tag"), "noindex");
+    const text = await publicPage.text();
+    for (const value of [
+      fields.bio,
+      fields.bannerAlt,
+      fields.avatarAlt,
+      fields.shareDescription,
+      fields.shareTitle,
+      fields.shareAlt,
+      "Open &lt;map&gt;",
+    ])
+      assert(text.includes(value), value);
+    assert(
+      text.indexOf(fields.customLink) < text.indexOf(fields.mastodon) &&
+        text.indexOf(fields.mastodon) < text.indexOf(fields.youtube),
+    );
+    assert.doesNotMatch(text, /instagram.com/);
+    assert.doesNotMatch(
+      await (await get("/p/river/api/profile")).text(),
+      /instagram.com/,
+    );
+    const exported = (await f.call("A", "export", { resource: a.resource }))
+      .body;
+    assert.equal(exported.config.instagram, fields.instagram);
+    const review = await send("B", b, "restore-collection", {
+      action: "review",
+      mode: "replace",
+      file: exported,
+      omitUnavailable: false,
+    });
+    assert(review.result.changes.some((v) => v.label === "bio"));
+    b = await send("B", b, "restore-collection", {
+      action: "apply",
+      mode: "replace",
+      file: exported,
+      omitUnavailable: false,
+      expected: review.result.token,
+    });
+    assert.equal(b.draft.config.bio, fields.bio);
+    b = await send("B", b, "config", {
+      ...b.draft.config,
+      handle: "moss",
+      title: "Moss",
+    });
+    b = await send("B", b, "publish");
+    assert.equal(b.listed, false);
+    a = await send("A", a, "publish", { listInDirectory: true });
+    assert.equal(a.listed, true);
+    assert.match(await directory(), /@river/);
+    assert.doesNotMatch(await directory(), /@moss|instagram|fediverse/);
+    a = await send("A", a, "config", {
+      title: "Future draft",
+      bio: "Private trail journal.",
+    });
+    assert.doesNotMatch(await directory(), /Future draft/);
+    assert.equal(a.hasUnpublishedChanges, true);
+    assert.doesNotMatch(
+      await (await get("/p/river/api/profile")).text(),
+      /Private trail journal/,
+    );
+    a = await send("A", a, "publish", { listInDirectory: false });
+    assert.equal(a.hasUnpublishedChanges, false);
+    assert.doesNotMatch(await directory(), /@river/);
+    assert.match(
+      await (await get("/p/river/api/profile")).text(),
+      /Private trail journal/,
+    );
+    a = await send("A", a, "publish", { listInDirectory: true });
+    a = await send("A", a, "hide");
+    assert.doesNotMatch(await directory(), /@river/);
+    for (const bad of [
+      { instagram: "https://other.test/a" },
+      { customLink: "https://name:password@example.test/a" },
+      { socialOrder: "youtube,youtube" },
+      { accent: "url(no)" },
+      { bio: "x".repeat(1001) },
+    ])
+      assert.notEqual((await f.update("A", a, "config", bad)).status, 200);
+  } finally {
+    f.close();
+  }
+});

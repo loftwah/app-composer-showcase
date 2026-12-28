@@ -142,3 +142,15 @@ on both serving paths. Those are local app proofs; Composer's actual session,
 revocation and actor-switch qualification, deployment, normal-speed walkthrough,
 physical iPhone, screen-reader and native social rendering evidence remain
 separately recorded in the shared Composer #11 receipt.
+
+## Let people find a profile
+
+Publish the saved draft by link or send `command: { "listInDirectory": true }` with the same revision-checked `publish` operation. The response reports `listed`. Omitting the choice or setting it to false publishes by link only. A link-only page remains public and asks search engines to skip indexing it. Existing public links still work.
+
+`/directory/` lists up to 40 names and handles from explicitly listed, currently published member snapshots. Follow the next link to continue. Use `/showcase/directory/` on the mounted app. Private changes stay out of the directory until the next publication. Hiding a profile removes it from the directory too. Recheck both the public profile and the directory after changing visibility.
+
+The long `bio` is optional. `intro` remains the short description. Sharing clients use `shareTitle`, `shareDescription` and `shareAlt` when supplied for a custom image. Approved cards retain their checked image description. Choose `system` to follow the visitor’s device unless they already picked a theme. Accent options are `lagoon`, `orchid`, `sunset` or the existing default.
+
+Set `socialOrder` to a comma-separated selection from `website,github,x,linkedin,bluesky,mastodon,instagram,youtube,customLink`. Set `customLabel` to name the personal link. An empty order keeps the original order and omits Bluesky. Use `none` to hide all links. Empty addresses are skipped. Hidden addresses stay in private exports. Treat the settings file, full backup and picture receipt as private.
+
+Standalone operator clients should read `coverage.identityRevision` from the authenticated collection export and send it as `expectedIdentity` on `POST /api/config`. The standalone form and EmDash owner editor carry this value. A conflicting revision returns 409. Reload the saved profile, compare the visible links and reapply only the intended change. Legacy clients that send no extended fields still work.

@@ -8,6 +8,7 @@ const files = [
   "src/publisher.mts",
   "src/share-card.ts",
   "src/member-profiles.ts",
+  "src/profile-identity.ts",
   "src/collection-restore.ts",
   "src/owner-restore.ts",
   "tests/collection-restore.test.mjs",
