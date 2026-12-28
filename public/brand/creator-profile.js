@@ -18,8 +18,11 @@ if (search) {
                 count.textContent = `${visible} ${noun}${visible === 1 ? "" : "s"}`;
             }
             const jump = document.querySelector('.creator-jump a[href="#' + section.id + '"]');
-            if (jump)
+            if (jump) {
                 jump.hidden = section.hidden;
+                if (jump.dataset)
+                    jump.dataset.matches = String(visible);
+            }
         }
     };
     // The shared navigation installs the item filter before this module runs.

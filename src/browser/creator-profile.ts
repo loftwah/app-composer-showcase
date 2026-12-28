@@ -18,7 +18,10 @@ if (search) {
       const jump = document.querySelector<HTMLElement>(
         '.creator-jump a[href="#' + section.id + '"]',
       )!;
-      if (jump) jump.hidden = section.hidden;
+      if (jump) {
+        jump.hidden = section.hidden;
+        if (jump.dataset) jump.dataset.matches = String(visible);
+      }
     }
   };
   // The shared navigation installs the item filter before this module runs.
