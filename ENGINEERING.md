@@ -1,6 +1,6 @@
 # Develop Linkarooie
 
-Use Node 26.13.1, pnpm 12.21.0 and the committed lockfile (`pnpm install --frozen-lockfile`). TypeScript 6.0.3, cf 1.1.0, its Wrangler 4.164.0 bundler and Prettier 3.10.1 are pinned. No Bun or GitHub Actions are required.
+Use Node 26.13.1, pnpm 12.31.0 and the committed lockfile (`pnpm install --frozen-lockfile`). TypeScript 6.0.3, cf 1.4.0, its Wrangler 4.177.0 bundler and Prettier 3.10.3 are pinned. No Bun or GitHub Actions are required.
 
 | Command | Purpose |
 | --- | --- |

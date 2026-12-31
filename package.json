@@ -21,13 +21,13 @@
     "db:local": "cf d1 migrations apply c366203f-d880-4afc-a78e-d3e607146469 --dir migrations --local"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261117.1",
-    "cf": "1.1.0",
-    "prettier": "3.10.1",
+    "@cloudflare/workers-types": "5.20261229.1",
+    "cf": "1.4.0",
+    "prettier": "3.10.3",
     "typescript": "6.0.3",
-    "wrangler": "4.164.0"
+    "wrangler": "4.177.0"
   },
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=22.23.5 <23 || >=24.22.3 <25 || >=26.13.1 <27"
   }
