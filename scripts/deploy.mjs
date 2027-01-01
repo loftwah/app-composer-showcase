@@ -1,6 +1,6 @@
 import {
   COMPOSER_LIMIT_MS,
-  createGitHubAdapter,
+  timingReporter,
   createReleaseRun,
 } from "./lib/release-timing.mjs";
 import { releaseTarget } from "./release-target.mjs";
@@ -9,6 +9,8 @@ import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
+const issueToken = process.env.SHOWCASE_ISSUES_TOKEN;
+delete process.env.SHOWCASE_ISSUES_TOKEN;
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 if (git(["status", "--porcelain"]))
   throw new Error("Commit reviewed source before release");
@@ -149,7 +151,7 @@ const release = createReleaseRun({
   targetMs: COMPOSER_LIMIT_MS,
   limitMs: COMPOSER_LIMIT_MS,
   firstEditAt: process.env.SHOWCASE_FIRST_EDIT_AT,
-  github: owner ? null : createGitHubAdapter({ repo }),
+  github: owner ? null : timingReporter({ repo, token: issueToken }),
 });
 const timer = setInterval(() => {
   void release
@@ -234,6 +236,7 @@ try {
       totalMs: receipt.totalMs,
       stages: receipt.stages,
       status: receipt.status,
+      firstEditStatus: receipt.notes.firstEditStatus,
       alert: receipt.alert.state,
     }),
   );

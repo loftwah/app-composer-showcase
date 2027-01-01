@@ -353,6 +353,7 @@ A later routine release completed within the limit.
 
 | Field | Value |
 |---|---|
+| Repository | \`${receipt.repo}\` |
 | Source | \`${receipt.sha}\` |
 | Run | \`${receipt.runId}\` |
 | Guard total | ${(receipt.totalMs / 1000).toFixed(1)}s |
@@ -758,8 +759,12 @@ export function createReleaseRun({
       ) {
         firstEditToLiveMs = round(startedWallMs - firstEditMs + elapsed);
         notes.firstEditAt = new Date(firstEditMs).toISOString();
+        notes.firstEditToGuardStartMs = startedWallMs - firstEditMs;
         notes.firstEditToLiveIdentityMs = firstEditToLiveMs;
       }
+      notes.firstEditStatus = firstEditToLiveMs === null
+        ? "measurement-unavailable"
+        : classifyDuration(firstEditToLiveMs, { limitMs });
       receipt = snapshot(finalStatus);
       writeJson(join(dir, `receipt-${runId}.json`), assertReceipt(receipt));
 
@@ -912,4 +917,40 @@ record a fresh measured release. Do not treat a stale receipt as a pass.
     );
     return "pending";
   }
+}
+
+// A release can only append to its existing timing issue. Keep the release
+// login out of reporting and the Issues credential out of build subprocesses.
+export function timingReporter({ repo, token, exec = execFileSync }) {
+  if (repo !== "loftwah/app-composer-showcase" || !token?.trim()) return null;
+  const number = 50;
+  const endpoint = `repos/${repo}/issues/${number}/comments`;
+  const gh = (args, input) => exec("gh", args, {
+    encoding: "utf8",
+    timeout: 20_000,
+    input,
+    env: { PATH: process.env.PATH, GH_TOKEN: token, GH_PROMPT_DISABLED: "1" },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  return {
+    async findOpen() {
+      return { number };
+    },
+    async comment(target, body) {
+      if (target !== number) throw new Error("Unexpected timing issue");
+      const run = body.match(/^\| Run \| `([a-zA-Z0-9-]+)` \|$/m)?.[1];
+      if (!run || !body.includes("| Repository | `" + repo + "` |"))
+        throw new Error("Missing release identity");
+      const kind = body.includes("<!-- delivery-sla:recovery:") ? "recovery" : "breach";
+      const marker = `<!-- timing-event:${kind}:${run} -->`;
+      // The previous write may have succeeded despite a lost response.
+      const seen = gh(["api", endpoint, "--paginate", "--jq",
+        `.[] | select(.body | startswith("${marker}")) | .id`]);
+      if (!seen.trim()) {
+        gh(["--repo", repo, "issue", "comment", String(number), "--body-file", "-"],
+          marker + "\n" + body);
+      }
+      return { number };
+    },
+  };
 }

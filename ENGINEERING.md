@@ -48,10 +48,8 @@ Set SHOWCASE_FIRST_EDIT_AT to the UTC time of the first edit. Routine releases m
 verified deployment keeps serving and the receipt records the missed target.
 A missing or mismatched revision cannot pass.
 
-The reporter uses the signed-in GitHub CLI for this repository’s issues.
-For a dedicated runner use an issues-write grant scoped to this repository.
-An overdue run updates one open issue per cause. A failed write stays pending
-under `.release/timing/` and retries at the next release. Run
+Use a repository-only Issues writer in `SHOWCASE_ISSUES_TOKEN` for comments on [#50](https://github.com/loftwah/app-composer-showcase/issues/50). The reporter checks the run ID before retrying and leaves failed alerts pending. It cannot open an issue or use the release login. Pending alerts stay
+under `.release/timing/` and retry at the next release. Run
 `pnpm release:watchdog` after a hard interruption to inspect receipts and
 retry pending writes. A stale receipt with no final evidence remains unfinished.
 The command installs no scheduler and performs no deployments.
