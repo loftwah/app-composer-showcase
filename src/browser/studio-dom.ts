@@ -28,6 +28,16 @@ export interface AchievementCollection {
   revision: number;
   items: Achievement[];
 }
+// Text edits already update on input. Rewriting the submit button again on
+// blur can cancel a tap in WebKit. Selects update once on committed change.
+export function onEditorChange(form: HTMLFormElement, update: () => void) {
+  form.addEventListener("input", (event) => {
+    if (!(event.target instanceof HTMLSelectElement)) update();
+  });
+  form.addEventListener("change", (event) => {
+    if (event.target instanceof HTMLSelectElement) update();
+  });
+}
 export function field(form: HTMLFormElement, key: string): ValueControl {
   const control = form.elements.namedItem(key);
   if (!(

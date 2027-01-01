@@ -1,4 +1,16 @@
 // Generated from checked TypeScript; edit src/browser or src/publisher.mts. MIT.
+// Text edits already update on input. Rewriting the submit button again on
+// blur can cancel a tap in WebKit. Selects update once on committed change.
+export function onEditorChange(form, update) {
+    form.addEventListener("input", (event) => {
+        if (!(event.target instanceof HTMLSelectElement))
+            update();
+    });
+    form.addEventListener("change", (event) => {
+        if (event.target instanceof HTMLSelectElement)
+            update();
+    });
+}
 export function field(form, key) {
     const control = form.elements.namedItem(key);
     if (!(control instanceof HTMLInputElement ||

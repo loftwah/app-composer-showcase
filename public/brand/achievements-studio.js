@@ -1,5 +1,5 @@
 // Generated from checked TypeScript; edit src/browser or src/publisher.mts. MIT.
-import { field, failure, node, record, achievements, } from "./studio-dom.js";
+import { field, onEditorChange, failure, node, record, achievements, } from "./studio-dom.js";
 import { validAchievementDate, achievementDateLabel, } from "./achievement-date.mjs";
 // Private owner data stays in this document. All inserted values are text nodes.
 export function setupAchievements({ base, watch, lock, request, isBusy, }) {
@@ -285,12 +285,11 @@ export function setupAchievements({ base, watch, lock, request, isBusy, }) {
             sync();
         }
     }
-    form.addEventListener("input", () => {
+    onEditorChange(form, () => {
         preview.hidden = true;
         output.textContent = "";
         sync();
     });
-    form.addEventListener("change", sync);
     form
         .querySelector("[data-achievement-discard]")
         .addEventListener("click", () => {

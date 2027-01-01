@@ -1,5 +1,6 @@
 import {
   field,
+  onEditorChange,
   failure,
   node,
   record,
@@ -368,12 +369,11 @@ export function setupAchievements({
       sync();
     }
   }
-  form.addEventListener("input", () => {
+  onEditorChange(form, () => {
     preview.hidden = true;
     output.textContent = "";
     sync();
   });
-  form.addEventListener("change", sync);
   form
     .querySelector<HTMLElement>("[data-achievement-discard]")!
     .addEventListener("click", () => {

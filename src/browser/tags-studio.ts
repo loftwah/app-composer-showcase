@@ -1,6 +1,7 @@
 import { type ProfileTag, type TagValues } from "./profile-tag-fields.mjs";
 import {
   field,
+  onEditorChange,
   failure,
   node,
   type Control,
@@ -355,12 +356,11 @@ export function setupTags({
       sync();
     }
   }
-  form.addEventListener("input", () => {
+  onEditorChange(form, () => {
     preview.hidden = true;
     output.textContent = "";
     sync();
   });
-  form.addEventListener("change", sync);
   form
     .querySelector<HTMLElement>("[data-tag-discard]")!
     .addEventListener("click", () => {

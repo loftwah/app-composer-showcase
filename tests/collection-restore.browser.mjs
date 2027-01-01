@@ -31,6 +31,7 @@ for (const [engine, width, theme, base] of [
     const page = await browser.newPage({
       viewport: { width, height: 910 },
       colorScheme: theme,
+      hasTouch: width === 390,
       reducedMotion: "reduce",
     });
     page.setDefaultTimeout(8000);
@@ -59,6 +60,8 @@ for (const [engine, width, theme, base] of [
           "/api/restore-collection",
           "/api/profile-settings",
           "/api/config",
+          "/api/tags",
+          "/api/achievements",
           "/",
         ].includes(path)
       )
@@ -161,6 +164,31 @@ for (const [engine, width, theme, base] of [
     assert.equal(final.config.title, "Winter walk");
     assert.equal(final.config.bio, "A newer biography");
     assert.equal(final.cards[0].id, file.cards[0].id);
+    for (const [kind, key] of [
+      ["tag", "label"],
+      ["achievement", "title"],
+    ]) {
+      const form = page.locator("#" + kind + "-editor");
+      const save = form.locator("[type=submit]");
+      const name = "Field notes";
+      await form.locator("[name=" + key + "]").fill(name);
+      // A single activation must commit the draft even while the field has focus.
+      if (width === 390) await save.tap();
+      else await save.click();
+      const item = page
+        .locator("[data-" + kind + "]")
+        .filter({ hasText: name });
+      await item.filter({ hasText: "draft" }).waitFor();
+      assert.equal((await b.call()).body[kind + "Collection"].items.length, 1);
+      await form.locator("[name=status]").selectOption("published");
+      assert.equal(await save.innerText(), "Save published changes");
+      if (width === 390) await save.tap();
+      else await save.click();
+      await item.filter({ hasText: "published" }).waitFor();
+      const items = (await b.call()).body[kind + "Collection"].items;
+      assert.equal(items.length, 1);
+      assert.equal(items[0].status, "published");
+    }
     assert.deepEqual(errors, []);
     console.log(engine.name(), width, theme, base || "/", "restored");
   } finally {

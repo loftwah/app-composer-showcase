@@ -1,5 +1,5 @@
 // Generated from checked TypeScript; edit src/browser or src/publisher.mts. MIT.
-import { field, failure, node, } from "./studio-dom.js";
+import { field, onEditorChange, failure, node, } from "./studio-dom.js";
 import { tagKeys, tagLimit, blankTag, tagFields, tagCollection, tagValues, sameTag, } from "./profile-tag-fields.mjs";
 // Extends the existing inline collection editor/lock/recovery pattern. Private
 // values stay in memory; destinations are never fetched and preview uses text.
@@ -278,12 +278,11 @@ export function setupTags({ base, watch, lock, request, isBusy, }) {
             sync();
         }
     }
-    form.addEventListener("input", () => {
+    onEditorChange(form, () => {
         preview.hidden = true;
         output.textContent = "";
         sync();
     });
-    form.addEventListener("change", sync);
     form
         .querySelector("[data-tag-discard]")
         .addEventListener("click", () => {
