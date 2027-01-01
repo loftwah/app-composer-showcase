@@ -1,6 +1,7 @@
 import { escape } from "./common.ts";
 import {
   usageDefinition,
+  usageWindows,
   usageWindowLabel,
   type UsageReport,
   type UsageSettings,
@@ -19,7 +20,9 @@ export function usageStudio(
   settings: UsageSettings | null,
   report: UsageReport | null,
   base: string,
+  source?: import("./item-provider.ts").ResourceSource,
 ) {
+  const scope = source ? "&amp;source=" + encodeURIComponent(JSON.stringify(source)) : "";
   if (!settings || !report)
     return `<section class="usage-studio" aria-labelledby="usage-studio-title"><h2 id="usage-studio-title">Usage proof</h2><p>Usage storage is unavailable. Apply migration <code>0004_usage.sql</code> and reload before enabling counts. No usage was changed.</p></section>`;
   const max = Math.max(
@@ -46,5 +49,5 @@ export function usageStudio(
       publicBlock: settings.publicBlock,
     }),
   );
-  return `<section class="usage-studio" aria-labelledby="usage-studio-title" data-usage-panel data-expected="${expected}" data-usage-api="${escape(base)}/api/usage"><div class="usage-heading"><h2 id="usage-studio-title">Usage proof</h2><nav class="usage-windows" aria-label="Usage window">${[7, 30, 90].map((days) => `<a href="${escape(base)}/owner?usage=${days}"${days === report.window.days ? ' aria-current="page"' : ""}>${days} days</a>`).join("")}</nav></div><p>Last ${report.window.days} complete UTC days: ${usageWindowLabel(report.window)}. Today is excluded until it ends.</p>${summary}${todayLine}<p class="small">${usageDefinition} Recorded only while recording is on. No IP address, user agent, referrer, cookie, session or visitor identifier is stored.</p>${links}${table}<form data-usage-settings><fieldset><legend>Recording and public proof</legend><label class="profile-check"><input type="checkbox" data-usage-enabled name="enabled" ${settings.enabled ? "checked" : ""}> Record aggregate usage</label><label class="profile-check"><input type="checkbox" data-usage-public name="publicBlock" ${settings.publicBlock ? "checked" : ""} ${settings.enabled ? "" : "disabled"}> Show the public usage proof</label><p class="small">Recording is off by default. Turning the public proof off removes it immediately; owner totals are retained. Counts are never people, and the public proof never shows share actions or per-link rankings.</p><button type="submit" class="secondary">Save usage settings</button><p role="status" aria-live="polite" data-usage-status></p></fieldset></form></section>`;
+  return `<section class="usage-studio" aria-labelledby="usage-studio-title" data-usage-panel data-expected="${expected}" data-usage-api="${escape(base)}/api/usage"><div class="usage-heading"><h2 id="usage-studio-title">Usage proof</h2><nav class="usage-windows" aria-label="Usage window">${usageWindows.map((days) => `<a href="${escape(base)}/owner?usage=${days}${scope}"${days === report.window.days ? ' aria-current="page"' : ""}>${days} days</a>`).join("")}</nav></div><p>Last ${report.window.days} complete UTC days: ${usageWindowLabel(report.window)}. Today is excluded until it ends.</p>${summary}${todayLine}<p class="small">${usageDefinition} Recorded only while recording is on. No IP address, user agent, referrer, cookie, session or visitor identifier is stored.</p>${links}${table}<form data-usage-settings><fieldset><legend>Recording and public proof</legend><label class="profile-check"><input type="checkbox" data-usage-enabled name="enabled" ${settings.enabled ? "checked" : ""}> Record aggregate usage</label><label class="profile-check"><input type="checkbox" data-usage-public name="publicBlock" ${settings.publicBlock ? "checked" : ""} ${settings.enabled ? "" : "disabled"}> Show the public usage proof</label><p class="small">Recording is off by default. Turning the public proof off removes it immediately; owner totals are retained. Counts are never people, and the public proof never shows share actions or per-link rankings.</p><button type="submit" class="secondary">Save usage settings</button><p role="status" aria-live="polite" data-usage-status></p></fieldset></form></section>`;
 }

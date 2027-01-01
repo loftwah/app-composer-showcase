@@ -487,3 +487,34 @@ test("the profile entry forwards one method-only success event per action", asyn
   }
   assert.deepEqual(events, [{method: "copy"}, {method: "native"}]);
 });
+
+test("owner usage links retain the selected Guestbook and reject unrelated parameters", async () => {
+  const { sqlite, db } = fixture();
+  const source = encodeURIComponent(JSON.stringify({
+    kind: "guestbook.resource",
+    version: 1,
+    resource: "00000000-0000-4000-8000-000000000001",
+    configuration: 1,
+  }));
+  try {
+    for (const base of ["", "/showcase"]) {
+      for (const scope of ["", "&source=" + source]) {
+        for (const days of [7, 30, 90]) {
+          const path = base + "/owner?usage=" + days + scope;
+          const response = await call(db, path, { headers: owner });
+          assert.equal(response.status, 200, path);
+          const page = await response.text();
+          for (const window of [7, 30, 90]) {
+            const href = base + "/owner?usage=" + window + scope.replace("&", "&amp;");
+            assert.ok(page.includes('href="' + href + '"' + (days === window ? ' aria-current="page"' : "") + ">"));
+          }
+        }
+      }
+      for (const query of ["usage=7&usage=30", "usage=7&other=1", "usage=7&source=bad", "usage=7&source=" + source + "&source=" + source, "usage=14"]) {
+        assert.equal((await call(db, base + "/owner?" + query, { headers: owner })).status, 400, query);
+      }
+    }
+  } finally {
+    sqlite.close();
+  }
+});
