@@ -39,6 +39,7 @@ const files = [
   "tsconfig.json",
   "tsconfig.publisher.json",
   "tsconfig.browser.json",
+  "tsconfig.delivery.json",
   "cloudflare.config.ts",
   "wrangler.config.ts",
   "package.json",

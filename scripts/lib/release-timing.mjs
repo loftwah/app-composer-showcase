@@ -19,6 +19,34 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+/**
+ * @typedef {{name: string, durationMs: number}} Stage
+ * @typedef {{repo: string, releasePath: string}} Route
+ * @typedef {{title: string, body: string}} Payload
+ * @typedef {{number: number, body?: string}} Issue
+ * @typedef {Pick<Console,"log" | "error">} Logger
+ * @typedef {{
+ *   findOpen(key: string, known?: number): Promise<Issue | null>,
+ *   create?(payload: Payload): Promise<Issue>,
+ *   comment(number: number, body: string): Promise<Issue>
+ * }} Reporter
+ * @typedef {Route & {issue: number, recoveredBy?: string}} Breach
+ * @typedef {Record<string, unknown> & {firstEditToGuardStartMs?: number, liveRevision?: string}} Notes
+ * @typedef {Route & {
+ *   schema: string, project: string, sha: string, runId: string, status: string,
+ *   totalMs: number, limitMs: number, targetMs: number, stages: Stage[],
+ *   startedAt: string, liveRevision?: string, notes: Notes,
+ *   alert: {state: string, issue: number | null, fingerprint: string | null}
+ * }} Receipt
+ * @typedef {{
+ *   repo: string, sha: string, project?: string, runId?: string, kind?: string,
+ *   releasePath?: string, receiptDir?: string, targetMs?: number, limitMs?: number,
+ *   now?: () => number, wallClock?: () => Date, firstEditAt?: string | null,
+ *   github?: Reporter | null, logger?: Logger, threshold?: boolean
+ * }} ReleaseOptions
+ * @typedef {{status?: string, liveRevision?: string | null, target?: string | null, reason?: string | null}} FinishOptions
+ */
+
 export const RECEIPT_SCHEMA = "release-timing/v1";
 export const TARGET_MS = 180_000;
 export const LIMIT_MS = 300_000;
@@ -32,8 +60,17 @@ const FIRST_EDIT_BOTTLENECK = "first-edit to exact live identity";
 const FULL_UTC_SECOND =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{3}))?Z$/;
 
+/** @param {unknown} error */
+function commandFailure(error) {
+  if (error && typeof error === "object") {
+    if ("stderr" in error && error.stderr != null) return error.stderr;
+    if ("message" in error) return error.message;
+  }
+}
+
 const SECRET_KEY =
   /(token|secret|password|passwd|cookie|authorization|api[-_]?key|private[-_]?key)/i;
+/** @type {[RegExp,string][]} */
 const SECRET_VALUE = [
   [/\bgh[pousr]_[A-Za-z0-9_]{20,}\b/g, "[redacted]"],
   [/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi, "$1[redacted]"],
@@ -45,11 +82,13 @@ const SECRET_VALUE = [
 ];
 
 /** True only when the duration is strictly under five minutes. */
+/** @param {number} durationMs */
 export function isWithinLimit(durationMs, limitMs = LIMIT_MS) {
   return Number.isFinite(durationMs) && durationMs < limitMs;
 }
 
 /** Classify a completed routine release. The exact limit is a breach. */
+/** @param {number} durationMs */
 export function classifyDuration(
   durationMs,
   { failed = false, limitMs = LIMIT_MS } = {},
@@ -60,6 +99,7 @@ export function classifyDuration(
   return durationMs < limitMs ? "passed" : "over-budget";
 }
 
+/** @param {unknown} value */
 function parseFirstEditAt(value) {
   if (typeof value !== "string") return null;
   const match = FULL_UTC_SECOND.exec(value);
@@ -73,6 +113,7 @@ function parseFirstEditAt(value) {
 }
 
 /** Remove credentials, private URLs and obvious secret-shaped values. */
+/** @param {unknown} value @returns {unknown} */
 export function redact(value, depth = 0) {
   if (depth > 8) return "[depth-limit]";
   if (value === null || value === undefined) return value;
@@ -86,6 +127,7 @@ export function redact(value, depth = 0) {
   if (Array.isArray(value))
     return value.slice(0, 50).map((item) => redact(item, depth + 1));
   if (typeof value === "object") {
+    /** @type {Record<string, unknown>} */
     const out = {};
     for (const [key, item] of Object.entries(value)) {
       if (SECRET_KEY.test(key)) out[key] = "[redacted]";
@@ -96,6 +138,7 @@ export function redact(value, depth = 0) {
   return String(value);
 }
 
+/** @param {Route & {bottleneck: string}} options */
 export function stableFingerprint({ repo, releasePath, bottleneck }) {
   return createHash("sha256")
     .update(`${repo}\n${releasePath}\n${bottleneck}`)
@@ -103,6 +146,7 @@ export function stableFingerprint({ repo, releasePath, bottleneck }) {
     .slice(0, 16);
 }
 
+/** @param {Date | string | number} value */
 function iso(value) {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isFinite(date.getTime())
@@ -110,10 +154,12 @@ function iso(value) {
     : new Date(0).toISOString();
 }
 
+/** @param {number} value */
 function round(value) {
   return Math.max(0, Math.round(value));
 }
 
+/** @param {string} path @param {unknown} value */
 function writeJson(path, value) {
   mkdirSync(join(path, ".."), { recursive: true });
   const temporary = path + ".tmp";
@@ -123,6 +169,7 @@ function writeJson(path, value) {
   renameSync(temporary, path);
 }
 
+/** @param {string} path */
 function readJson(path) {
   try {
     return JSON.parse(readFileSync(path, "utf8"));
@@ -132,6 +179,7 @@ function readJson(path) {
 }
 
 /** Validate a receipt before another tool trusts it. */
+/** @param {Receipt} receipt */
 export function assertReceipt(receipt) {
   if (!receipt || receipt.schema !== RECEIPT_SCHEMA)
     throw new Error("release receipt schema mismatch");
@@ -162,14 +210,16 @@ export function assertReceipt(receipt) {
 }
 
 /** GitHub CLI adapter. Issues-write only; no token ever enters a receipt. */
+/** @param {{repo:string, exec?: typeof execFileSync, timeout?: number, logger?: Logger}} options */
 export function createGitHubAdapter({
   repo,
   exec = execFileSync,
   timeout = 20_000,
-  logger = console,
+  logger: _logger = console,
 }) {
   if (!/^[^/\s]+\/[^/\s]+$/.test(repo ?? ""))
     throw new Error("GitHub adapter needs an owner/name repository");
+  /** @param {string[]} args @param {{input?:string}} [options] */
   const gh = (args, options = {}) =>
     exec("gh", ["--repo", repo, ...args], {
       encoding: "utf8",
@@ -181,6 +231,7 @@ export function createGitHubAdapter({
       input: options.input,
     });
   return {
+    /** @param {string} fingerprint */
     async findOpen(fingerprint) {
       const raw = gh([
         "issue",
@@ -192,6 +243,7 @@ export function createGitHubAdapter({
         "--json",
         "number,title,body",
       ]);
+      /** @type {Issue[]} */
       const issues = JSON.parse(raw || "[]");
       return (
         issues.find((issue) =>
@@ -201,6 +253,7 @@ export function createGitHubAdapter({
         ) ?? null
       );
     },
+    /** @param {Payload} payload */
     async create({ title, body }) {
       let raw;
       try {
@@ -222,7 +275,7 @@ export function createGitHubAdapter({
       } catch (error) {
         if (
           !/label|not found/i.test(
-            String(error?.stderr ?? error?.message ?? ""),
+            String(commandFailure(error) ?? ""),
           )
         )
           throw error;
@@ -239,7 +292,7 @@ export function createGitHubAdapter({
         } catch (labelError) {
           if (
             !/already exists/i.test(
-              String(labelError?.stderr ?? labelError?.message ?? ""),
+              String(commandFailure(labelError) ?? ""),
             )
           )
             throw labelError;
@@ -265,6 +318,7 @@ export function createGitHubAdapter({
         throw new Error("GitHub issue creation returned no issue number");
       return { number: Number(match[1]), url: String(raw).trim() };
     },
+    /** @param {number} number @param {string} body */
     async comment(number, body) {
       gh(["issue", "comment", String(number), "--body-file", "-"], {
         input: body,
@@ -274,6 +328,7 @@ export function createGitHubAdapter({
   };
 }
 
+/** @param {{receipt: Receipt, fingerprint: string, bottleneck: string, now: Date, firstEditMs?: number | null}} options */
 function issueBody({
   receipt,
   fingerprint,
@@ -341,6 +396,7 @@ _Receipts contain no credentials, signed URLs or private media._
 `;
 }
 
+/** @param {{receipt: Receipt, now: Date, firstEditMs?: number | null}} options */
 function recoveryBody({ receipt, now, firstEditMs = null }) {
   const firstEditRow =
     firstEditMs === null
@@ -366,6 +422,7 @@ delivery record explicitly decides it can close.
 }
 
 /** Record the latest breach and clear the recovery marker from the previous one. */
+/** @param {string} breachesPath @param {Route & {fingerprint:string,issue:number,at?:Date}} details */
 function rememberIssue(
   breachesPath,
   { fingerprint, repo, releasePath, issue, at = new Date() },
@@ -389,7 +446,14 @@ function rememberIssue(
   writeJson(breachesPath, state);
 }
 
+/** @param {Reporter} reporter @param {Payload} payload */
+function createAlert(reporter, payload) {
+  if (!reporter.create) throw new Error("This reporter needs an existing timing issue.");
+  return reporter.create(payload);
+}
+
 /** Retry redacted alert events queued when GitHub was unavailable. */
+/** @param {{pendingDir?:string,github?:Reporter|null,breachesPath?:string}} [options] */
 export async function flushPendingAlerts({
   pendingDir = ".release/timing/pending",
   github,
@@ -419,7 +483,7 @@ export async function flushPendingAlerts({
       const existing = await github.findOpen(pending.fingerprint);
       const issue = existing
         ? await github.comment(existing.number, pending.payload.body)
-        : await github.create(pending.payload);
+        : await createAlert(github, pending.payload);
       // An alert that arrived through the queue is still a known breach: record
       // its issue so a later compliant release can attach recovery evidence.
       if (
@@ -452,6 +516,7 @@ export async function flushPendingAlerts({
  * The same clock starts before the first required final qualification and stops
  * only after exact live identity is verified.
  */
+/** @param {ReleaseOptions} options */
 export function createReleaseRun({
   repo,
   project = repo,
@@ -468,7 +533,7 @@ export function createReleaseRun({
   github = null,
   logger = console,
   threshold = true,
-} = {}) {
+} = { repo: "", sha: "" }) {
   if (!/^[^/\s]+\/[^/\s]+$/.test(repo ?? ""))
     throw new Error("release run needs an owner/name repository");
   if (!/^[0-9a-f]{40}$/.test(sha ?? ""))
@@ -482,16 +547,24 @@ export function createReleaseRun({
   const startedAt = iso(wallClock());
   const startedWallMs = Date.parse(startedAt);
   const firstEditMs = parseFirstEditAt(firstEditAt);
+  /** @type {Stage[]} */
   const stages = [];
+  /** @type {string | null} */
   let activeStage = null;
   let finished = false;
+  /** @type {Receipt | null} */
   let receipt = null;
+  /** @type {Promise<string | undefined> | null} */
   let alertPromise = null;
   let alertState = "none";
+  /** @type {number | null} */
   let alertIssue = null;
+  /** @type {string | null} */
   let alertFingerprint = null;
   let failed = false;
+  /** @type {unknown} */
   let failure = null;
+  /** @type {Notes} */
   let notes = {};
 
   const total = () => Math.max(0, now() - startedMono);
@@ -504,8 +577,8 @@ export function createReleaseRun({
     return slowest.name;
   };
 
-  const markerFor = (fingerprint) => `<!-- ${MARKER_PREFIX}${fingerprint} -->`;
 
+  /** @param {string} fingerprint @param {number} issue */
   const rememberBreach = (fingerprint, issue) => {
     rememberIssue(breachesPath, {
       fingerprint,
@@ -516,13 +589,16 @@ export function createReleaseRun({
     });
   };
 
+  /** @returns {[string,Breach][]} */
   const knownBreaches = () => {
+    /** @type {{issues:Record<string,Breach>}} */
     const state = readJson(breachesPath) ?? { issues: {} };
     return Object.entries(state.issues ?? {}).filter(
       ([, value]) => value?.repo === repo && value?.releasePath === releasePath,
     );
   };
 
+  /** @param {string} fingerprint */
   const pendingPath = (fingerprint) => join(pendingDir, `${fingerprint}.json`);
   const firstEditFingerprint = stableFingerprint({
     repo,
@@ -530,6 +606,7 @@ export function createReleaseRun({
     bottleneck: FIRST_EDIT_BOTTLENECK,
   });
 
+  /** @param {string} fingerprint @param {Payload} payload @param {unknown} reason */
   const queuePending = (fingerprint, payload, reason) => {
     writeJson(pendingPath(fingerprint), {
       schema: "release-timing-pending/v1",
@@ -542,6 +619,7 @@ export function createReleaseRun({
     });
   };
 
+  /** @param {string} reason @param {{bottleneck?: string,completedReceipt?: Receipt | null,firstEditMs?:number|null}} [options] */
   const raiseAlert = async (
     reason,
     {
@@ -592,7 +670,7 @@ export function createReleaseRun({
           );
         }
       } else {
-        const created = await github.create(payload);
+        const created = await createAlert(github, payload);
         alertState = "created";
         alertIssue = created.number;
         rememberBreach(fingerprint, created.number);
@@ -606,7 +684,7 @@ export function createReleaseRun({
       queuePending(
         fingerprint,
         payload,
-        error?.stderr ?? error?.message ?? String(error),
+        commandFailure(error) ?? String(error),
       );
       logger.error(
         `Delivery SLA alert pending (${reason}): GitHub write failed; a redacted event is queued for the next run.`,
@@ -644,7 +722,7 @@ export function createReleaseRun({
       })),
       status,
       failure: failure ? redact(failure) : null,
-      notes: redact(notes),
+      notes: /** @type {Notes} */ (redact(notes)),
       alert: {
         state: alertState,
         issue: alertIssue,
@@ -691,6 +769,7 @@ export function createReleaseRun({
       return flushPendingAlerts({ pendingDir, github });
     },
     checkThreshold: maybeThreshold,
+    /** @template T @param {string} name @param {() => T} work */
     async stage(name, work) {
       const started = now();
       activeStage = String(name);
@@ -709,15 +788,18 @@ export function createReleaseRun({
         await maybeThreshold();
       }
     },
+    /** @param {string} name @param {number} durationMs */
     recordStage(name, durationMs) {
       stages.push({
         name: String(name),
         durationMs: Math.max(0, Number(durationMs) || 0),
       });
     },
+    /** @param {string} key @param {unknown} value */
     note(key, value) {
       notes[String(key)] = value;
     },
+    /** @param {FinishOptions} [options] */
     async finish({
       status = "passed",
       liveRevision = null,
@@ -823,6 +905,7 @@ export function createReleaseRun({
       writeJson(join(dir, `receipt-${runId}.json`), receipt);
       return receipt;
     },
+    /** @param {{ message?: string }} error @param {FinishOptions} [options] */
     async fail(
       error,
       {
@@ -840,6 +923,7 @@ export function createReleaseRun({
 }
 
 /** Find receipts that started but never finished (an externally scheduled check). */
+/** @param {{receiptDir?:string,now?:Date,limitMs?:number}} [options] */
 export function findStuckRuns({
   receiptDir = ".release/timing",
   now = new Date(),
@@ -870,6 +954,7 @@ export function findStuckRuns({
 }
 
 /** Report one stuck run through the same deduplicated alert path. */
+/** @param {{stuck:Receipt & {ageMs:number},github?:Reporter|null,logger?:Logger,receiptDir?:string}} options */
 export async function reportStuckRun({
   stuck,
   github,
@@ -903,7 +988,7 @@ record a fresh measured release. Do not treat a stale receipt as a pass.
   try {
     const existing = await github.findOpen(fingerprint);
     if (existing) await github.comment(existing.number, payload.body);
-    else await github.create(payload);
+    else await createAlert(github, payload);
     if (receiptDir && /^[a-zA-Z0-9-]+$/.test(stuck.runId)) {
       writeJson(join(receiptDir, `reported-receipt-${stuck.runId}.json`), {
         runId: stuck.runId,
@@ -913,7 +998,7 @@ record a fresh measured release. Do not treat a stale receipt as a pass.
     return existing ? "updated" : "created";
   } catch (error) {
     logger.error(
-      `Delivery SLA stuck alert pending: ${redact(error?.message ?? String(error))}`,
+      `Delivery SLA stuck alert pending: ${redact(error instanceof Error ? error.message : String(error))}`,
     );
     return "pending";
   }
@@ -921,10 +1006,12 @@ record a fresh measured release. Do not treat a stale receipt as a pass.
 
 // A release can only append to its existing timing issue. Keep the release
 // login out of reporting and the Issues credential out of build subprocesses.
+/** @param {{repo:string,token?:string,exec?:typeof execFileSync}} options */
 export function timingReporter({ repo, token, exec = execFileSync }) {
   if (repo !== "loftwah/app-composer-showcase" || !token?.trim()) return null;
   const number = 50;
   const endpoint = `repos/${repo}/issues/${number}/comments`;
+  /** @param {string[]} args @param {string} [input] */
   const gh = (args, input) => exec("gh", args, {
     encoding: "utf8",
     timeout: 20_000,
@@ -936,6 +1023,7 @@ export function timingReporter({ repo, token, exec = execFileSync }) {
     async findOpen() {
       return { number };
     },
+    /** @param {number} target @param {string} body */
     async comment(target, body) {
       if (target !== number) throw new Error("Unexpected timing issue");
       const run = body.match(/^\| Run \| `([a-zA-Z0-9-]+)` \|$/m)?.[1];

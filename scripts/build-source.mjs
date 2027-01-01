@@ -13,6 +13,7 @@ const destinations = JSON.parse(
 let emitted = 0;
 for (const name of [
   "tsconfig.browser.json",
+  "tsconfig.delivery.json",
   "tsconfig.publisher.json",
   "tsconfig.json",
 ]) {

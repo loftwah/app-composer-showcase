@@ -36,6 +36,11 @@ Profile-card adoption is authored in `src/share-card.ts`; `src/browser/share-car
 
 ## Standalone release timing
 
+`pnpm check:types` checks the release clock against Node types in
+`tsconfig.delivery.json`. It emits no files. The fake-clock tests cover
+reporting failures, including a missing issue for a comment-only reporter.
+A failed alert stays queued until the reporter can deliver it.
+
 For the maintained operator site, use `pnpm run deploy` on clean, reviewed, pushed main. The standalone Worker
 runs all of `pnpm check`, then the same Worker dry run as `pnpm build`.
 The release avoids repeating the type and generated-file checks. On f1c5aae the
