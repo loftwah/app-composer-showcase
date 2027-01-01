@@ -1,5 +1,6 @@
 import {profileSettings,profileSettingsFile,profileFileFormat,profileSettingKeys,ProfilePortabilityError} from '../public/brand/profile-settings-fields.mjs';
 export {profileSettingsFile,profileFileFormat,profileSettingKeys,ProfilePortabilityError};
+import {identityRevision} from './common.ts';
 import {replaceCollectionSetting} from './settings-collection.ts';
 const byteLength=(value:string)=>new TextEncoder().encode(value).byteLength;
 const exact=(value:unknown,keys:string[]):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
@@ -29,11 +30,13 @@ export async function changeProfileSettings(db:D1Database,input:unknown,defaults
  if(JSON.stringify(expected)!==JSON.stringify(current.config))throw new ProfilePortabilityError('Profile settings changed. Review the file against the saved settings before applying it again.',409);
  // Preserve unknown app-owned extensions in the existing row, while comparing
  // every stored byte to catch any write between this read and the SQL update.
- const bytes=JSON.stringify({...current.stored,...file.config});
+ const updated={...current.stored,...file.config},bytes=JSON.stringify(updated);
  if(byteLength(bytes)>65536)throw new ProfilePortabilityError('Saved profile settings need owner review. Nothing was changed.',503);
+ const previousIdentity=await identityRevision({...defaults,...current.stored});
+ const nextIdentity=await identityRevision({...defaults,...updated});
  let saved;
  try{saved=await replaceCollectionSetting(db,'config',current.raw,bytes);}
  catch{throw new ProfilePortabilityError('The profile settings save could not be confirmed. Read the saved settings before trying again.',503);}
  if(!saved)throw new ProfilePortabilityError('Profile settings changed. Review the file against the saved settings before applying it again.',409);
- return {ok:true,saved:true,config:file.config,changedFields};
+ return {ok:true,saved:true,config:file.config,changedFields,previousIdentity,identityRevision:nextIdentity};
 }

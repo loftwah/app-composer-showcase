@@ -53,7 +53,15 @@ for (const [engine, width, theme, base] of [
           return r.abort();
         }
       }
-      if (!["/owner", "/api/restore-collection", "/"].includes(path))
+      if (
+        ![
+          "/owner",
+          "/api/restore-collection",
+          "/api/profile-settings",
+          "/api/config",
+          "/",
+        ].includes(path)
+      )
         return r.abort();
       const response = await worker.fetch(
         new Request(req.url(), {
@@ -102,6 +110,57 @@ for (const [engine, width, theme, base] of [
     await panel.locator("[data-apply]").click();
     await page.locator("#cards").filter({ hasText: "Trail journal" }).waitFor();
     assert.equal((await b.call()).body.cards[0].id, file.cards[0].id);
+    const studio = page.locator("#profile-portability");
+    const title = page.locator("#config [name=title]");
+    async function importTitle(name) {
+      await studio.locator("summary").click();
+      const settings = await studio
+        .locator("a[download]")
+        .evaluate(async (link) => (await fetch(link.href)).json());
+      settings.config.title = name;
+      await studio.locator("input[type=file]").setInputFiles({
+        name: "profile.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(settings)),
+      });
+      await studio.locator("[type=submit]").click();
+      await studio.locator("[data-apply-settings]").click();
+      await studio
+        .locator("[data-portability-status]")
+        .filter({ hasText: "Profile settings applied" })
+        .waitFor();
+      assert.equal(await title.inputValue(), name);
+    }
+    async function saveTitle(name) {
+      await title.fill(name);
+      const [response] = await Promise.all([
+        page.waitForResponse((response) =>
+          response.url().endsWith("/api/config"),
+        ),
+        page.locator("#config button").click(),
+      ]);
+      return response.status();
+    }
+    await importTitle("Spring walk");
+    const [status] = await Promise.all([
+      saveTitle("Summer walk"),
+      page.waitForEvent("load"),
+    ]);
+    assert.equal(status, 200);
+    assert.equal((await b.call()).body.config.title, "Summer walk");
+
+    // Another editor changes a field the portable settings file does not own.
+    b.sqlite
+      .prepare(
+        "UPDATE settings SET value=json_set(value,'$.bio',?) WHERE id='config'",
+      )
+      .run("A newer biography");
+    await importTitle("Winter walk");
+    assert.equal(await saveTitle("Stale edit"), 409);
+    const final = (await b.call()).body;
+    assert.equal(final.config.title, "Winter walk");
+    assert.equal(final.config.bio, "A newer biography");
+    assert.equal(final.cards[0].id, file.cards[0].id);
     assert.deepEqual(errors, []);
     console.log(engine.name(), width, theme, base || "/", "restored");
   } finally {

@@ -264,6 +264,15 @@ export function setupProfileSettings({
         throw Error(
           "The result could not be confirmed. Review the saved settings before continuing.",
         );
+      // An import changes only portable settings. A stale tab must still
+      // conflict if another editor changed any of the other profile fields.
+      if (
+        typeof value.previousIdentity === "string" &&
+        value.previousIdentity === configForm.dataset.identityRevision &&
+        typeof value.identityRevision === "string" &&
+        /^[0-9a-f]{64}$/.test(value.identityRevision)
+      )
+        configForm.dataset.identityRevision = value.identityRevision;
       for (const key of keys) {
         const control = field(configForm, key);
         if (control) control.value = value.config[key];
