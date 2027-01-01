@@ -13,6 +13,7 @@ const files = [
   "src/owner-restore.ts",
   "tests/collection-restore.test.mjs",
   "tests/collection-restore.browser.mjs",
+  "tests/profile-share.browser.mjs",
   "tests/restore-fixture.mjs",
   "tests/member-profiles.test.mjs",
   "src/launch-kit-example.ts",

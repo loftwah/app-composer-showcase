@@ -20,5 +20,7 @@
   "share-image.mjs": "public/brand/share-image.mjs",
   "share-image.d.mts": "public/brand/share-image.d.mts",
   "share-card-studio.js": "public/brand/share-card-studio.js",
+  "profile-share.js": "public/brand/profile-share.js",
+  "usage-beacon.js": "public/brand/usage-beacon.js",
   "usage-studio.js": "public/brand/usage-studio.js"
 }

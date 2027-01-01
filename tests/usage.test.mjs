@@ -460,11 +460,30 @@ test("the beacon sends only a card or method, never cancels navigation, and repo
     beacon.indexOf("navigator.sendBeacon") < beacon.indexOf("fetch(endpoint"),
     "keepalive fetch is only the fallback",
   );
-  const share = readFileSync(
-    new URL("../public/brand/page-share.mjs", import.meta.url),
-    "utf8",
-  );
-  assert.ok(share.indexOf("navigator.clipboard.writeText") < share.indexOf("recorded('copy')"));
-  assert.ok(share.indexOf("await navigator.share") < share.indexOf("recorded('native')"));
-  assert.match(share, /error\?\.name!=='AbortError'/);
+});
+
+test("the profile entry forwards one method-only success event per action", async (t) => {
+  const container = new EventTarget();
+  const attributes = new Set();
+  container.hasAttribute = (name) => attributes.has(name);
+  container.setAttribute = (name) => attributes.add(name);
+  const events = [];
+  container.addEventListener("linkarooie:share", event => {
+    assert.equal(event.bubbles, true);
+    events.push(event.detail);
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    querySelectorAll: selector => selector === ".profile-share" ? [container] : [],
+  };
+  t.after(() => { delete globalThis.document; });
+  await import("../public/brand/profile-share.js");
+  await import("../public/brand/profile-share.js?second");
+  assert(container.hasAttribute("data-share-events"));
+  for (const method of ["copy", "native", "email", undefined]) {
+    container.dispatchEvent(new CustomEvent("page-share:success", {
+      detail: {method, url: "https://private.example", card: "do not forward"},
+    }));
+  }
+  assert.deepEqual(events, [{method: "copy"}, {method: "native"}]);
 });
