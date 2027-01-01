@@ -2,7 +2,7 @@
 
 Linkarooie publishes a small creator profile and curated collection: write links, group and pin picks, add tags or achievements, and feature approved Guestbook moments. It owns its profile and authored collection; Guestbook retains ownership and approval of source photos. MIT.
 
-[Development commands and checked source ownership](ENGINEERING.md).
+[Development commands and checked source ownership](ENGINEERING.md) · [Guides and release history](docs/README.md)
 
 `pnpm install --frozen-lockfile; pnpm check; pnpm db:local; pnpm dev`. For a [separate deployment](ENGINEERING.md#release-an-owned-copy), confirm the account, Worker, isolated D1 and owner connection first. The guarded release runs forward migrations before uploading code. It never sets secrets. Keep credentials out of source.
 
@@ -10,7 +10,7 @@ Versioned app contract: `app.manifest.json`. Linkarooie **consumes** Guestbook�
 
 Owner entry is `/owner`. This instance sets `OWNER_STUDIO_URL` to its existing Cloudflare-protected Composer editor, selecting this app. The redirect creates no app session and grants no API permission. The guarded pair uses the selected Composer editor. An installation without this optional redirect uses the local runtime-credential studio. Public registration is not added. Public browsing works without Composer. The studio is owner-only; photos are uploaded and moderated in Guestbook. No anonymous multi-tenant promise is added. Composition mounts this service under its manifest route. Data remains with the app, never inside Composer.
 
-![Current Loftwah public screen](docs/images/public-profile-20261018.png)
+![Loftwah public screen](docs/images/public-profile-20261018.png)
 
 Actual production public UI, captured 18 October 2026 at source `d2183515c4f603a3a6d17152d5952f740896b29d`. [Phone capture](docs/images/public-profile-20261018-phone.png) · [Capture provenance](docs/images/capture-20261018.json).
 
@@ -52,8 +52,6 @@ Client beacons run only while recording is enabled. A primary (unmodified) activ
 
 Limits: this is directional evidence, not unique visitors, conversion, revenue or per-person journeys. It cannot identify returning readers, does not read Do Not Track or Global Privacy Control, skips link/share actions when JavaScript is unavailable, depends on the browser sending a same-origin `Origin` on POST, and has no automatic retention or deletion job. Turning recording off stops new counts; withdrawal hides only the public proof. [Full contract](docs/usage-proof.md).
 
-Original editorial presentation, reviewed 14 October 2026: app-specific illustrated hero and sharing artwork, responsive 480/960px WebP sources, reserved image dimensions, clear collection/story sections and native browse/contribute actions. Illustration is labelled separately from published contributions. Mounted social URLs resolve inside the app mount. Owner titles, introductions, layouts, moderation, data and configuration contracts are preserved. Asset provenance and optimisation are recorded beside each derivative.
-
 The protected collection studio edits existing authored titles, descriptions and HTTPS destinations, previews unsaved cards without network fetching, and saves with explicit visibility. Source-backed photo content stays owned by its provider. Reordering waits for a successful server response before changing the visible order; failures leave the current order intact.
 
 ## Profile and link presentation
@@ -75,7 +73,6 @@ The standalone collection studio sends this exact saved snapshot too. A conflict
 Authored saves update their own form and row in place, preserving other card edits. Card/content, style, reorder and add/feature operations share one mutation lock; pending card fields cannot be edited or resubmitted, and previously disabled/conflicted controls remain disabled after recovery. Actual delayed-response browser acceptance remains a separate release gate.
 
 For a relative move, send the desired `ids` and the `expectedOrder` shown before the move to owner `POST /api/reorder`. A stale order returns 409 with the latest owner-visible `currentOrder`. The curator shows that order while retaining edits to the same cards. A caller with an owner bearer token can still send just `ids` to set an absolute order.
-
 
 The standalone studio warns before a reload/navigation while card text, icon/pin or add/feature fields differ from their saved/displayed baseline, or a card mutation is pending. Returning to the saved values removes that warning. Successful content/style saves and explicit saved-version recovery advance only their own baseline; saving one card cannot silently discard another card's edits. A completed navigation still does not persist private drafts.
 
@@ -127,9 +124,7 @@ Featured profile picks are shortcuts, not a separate category: each eligible car
 
 The committed `public/brand/launcher.js` and `launcher.css` follow Composer's maintained launcher contract. The controller is generated from Composer's strictly checked `src/browser/launcher.ts`; app destinations, theme keys and gallery filters stay local. Review and copy updates with Composer's explicit `pnpm ui:assets --check|--write /absolute/this-checkout`, then run this app's checks and release independently. No runtime Composer asset dependency or automatic update is added.
 
-
 ### Collecting from an owned Guestbook
-
 
 The additive provider contract supports an explicit `{kind:"guestbook.resource",version:1,resource,configuration}` source. Authenticated `GET /api/provider?source=<JSON>` lists currently approved contributions in that exact activated configuration. `POST /api/cards` accepts the same `source` with `item` and a card visibility. Only an absent source chooses the legacy global provider; malformed or unsupported selections never fall back. Targets and credentials remain server configured. New scoped writes require `X-Composer-Source` matching the running build and `X-Composer-Target` matching the actual origin plus mount. The standalone studio uses only its server-rendered identity; Composer supplies its reviewed server-side pin and fixed target. A source advance after verification refuses the old write before provider dispatch. Legacy writes retain their existing contract.
 
@@ -145,7 +140,7 @@ A confirmed scoped collection returns its stable card `id`, `source`, visibility
 
 ## Launch Kit profile cards
 
-The owner studio opens the offline profile-card editor with the selected public name, handle, bio and saved revision while retaining unsaved work. Compare the current image and inspected PNG, then deliberately publish an already deployed immutable asset. A guarded revision check protects manual overrides and newer profile/media changes; the previous image can be restored. The existing committed-assets release route remains explicit. [Local command, owner API and publication guide](docs/launch-kit-publication.md). [Clearly fictional published example](/examples/launch-kit/) demonstrates the actual rendered card and matching PNG metadata without changing owner artwork.
+The owner studio opens the offline profile-card editor with the selected public name, handle, bio and saved revision while retaining unsaved work. Compare the current image and inspected PNG, then deliberately publish an already deployed immutable asset. A guarded revision check protects manual overrides and newer profile/media changes; the previous image can be restored. The existing committed-assets release route remains explicit. [Local command, owner API and publication guide](docs/launch-kit-publication.md). [Clearly fictional published example](https://showcase.loftwah.com/examples/launch-kit/) demonstrates the actual rendered card and matching PNG metadata without changing owner artwork.
 
 ## Invited creator profiles
 
